@@ -1,0 +1,203 @@
+@model StudentManagement.Models.LoginRequest
+@using System.Text.Json
+@using StudentManagement.Services.Auth
+@{
+    ViewData["Title"] = "Cổng Thông tin Sinh viên & Đăng nhập";
+    ViewData["FullBleedPublic"] = true;
+    var returnUrl = ViewBag.ReturnUrl as string;
+    bool isFirebaseConfigured = ViewBag.IsFirebaseConfigured as bool? ?? false;
+    var fbOpts = ViewBag.FirebaseOptions as FirebaseOptions ?? new FirebaseOptions();
+    var fbClientConfigJson = JsonSerializer.Serialize(new
+    {
+        apiKey = fbOpts.ApiKey,
+        authDomain = fbOpts.AuthDomain,
+        projectId = fbOpts.ProjectId,
+        storageBucket = fbOpts.StorageBucket,
+        messagingSenderId = fbOpts.MessagingSenderId,
+        appId = fbOpts.AppId
+    });
+}
+
+<main class="portal-login">
+    <section class="portal-login-form" aria-labelledby="login-heading">
+        <div class="portal-login-content">
+            <a asp-controller="Home" asp-action="Index" class="portal-login-brand" aria-label="TCM.EDU University – Trang chủ">
+                <img src="~/images/brand-cap.png" width="50" height="50" alt="" />
+                <span>TCM.EDU<small>University</small></span>
+            </a>
+            <h1 id="login-heading">Đăng nhập tài khoản</h1>
+            <p class="portal-register">Chưa có tài khoản? <a asp-action="Register">Đăng ký tài khoản sinh viên</a></p>
+
+            <form asp-action="Login" method="post">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+                <div class="portal-field">
+                    <label for="loginUsername">Tài khoản hoặc email</label>
+                    <input asp-for="UsernameOrEmail" id="loginUsername" class="form-control" autocomplete="username"
+                           placeholder="Nhập tài khoản hoặc email" aria-describedby="loginUsernameError" />
+                    <span asp-validation-for="UsernameOrEmail" id="loginUsernameError" class="text-danger small"></span>
+                </div>
+                <div class="portal-field">
+                    <div class="portal-field-heading">
+                        <label for="loginPassword">Mật khẩu</label>
+                        <a asp-controller="Home" asp-action="Index">Trợ giúp</a>
+                    </div>
+                    <div class="portal-password">
+                        <input asp-for="Password" id="loginPassword" class="form-control" autocomplete="current-password"
+                               placeholder="Nhập mật khẩu" aria-describedby="loginPasswordError" />
+                        <button type="button" id="togglePassword" onclick="togglePass()" aria-label="Hiện mật khẩu" aria-pressed="false" aria-controls="loginPassword">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                                <path class="portal-eye-slash" d="m3 3 18 18"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" id="loginPasswordError" class="text-danger small"></span>
+                </div>
+                <button type="submit" class="portal-submit">Đăng nhập</button>
+            </form>
+            <div class="portal-login-divider">hoặc</div>
+            <div id="googleAuthAlert" class="alert alert-danger small d-none" role="alert"></div>
+            <button type="button" id="btnFirebaseGoogleLogin" class="portal-google">
+                <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+                            <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+                            <path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+                            <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+                            <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+                        </svg>
+                <span id="btnGoogleText">Đăng nhập bằng Google (Sinh viên)</span>
+            </button>
+            <div class="portal-demo">
+                <span>Tài khoản demo</span>
+                <div class="portal-demo-options">
+                    <button type="button" class="portal-demo-button"
+                                onclick="fillDemo('admin@gmail.com', '123456')">
+                            Admin
+                        </button>
+                        <button type="button" class="portal-demo-button"
+                                onclick="fillDemo('instructor', 'Instructor@123')">
+                            Giảng viên
+                        </button>
+                        <button type="button" class="portal-demo-button"
+                                onclick="fillDemo('student', 'Student@123')">
+                            Sinh viên
+                        </button>
+                </div>
+            </div>
+            <a asp-controller="Home" asp-action="Index" class="portal-home-link"><span aria-hidden="true">←</span> Về trang chủ</a>
+        </div>
+    </section>
+    <aside class="portal-login-art" aria-label="Academic Portal">
+        <h2 lang="en">Academic Portal</h2>
+    </aside>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    @if (isFirebaseConfigured)
+    {
+        <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    }
+    <script>
+        function fillDemo(user, pass) {
+            document.getElementById('loginUsername').value = user;
+            document.getElementById('loginPassword').value = pass;
+        }
+        function togglePass() {
+            const el = document.getElementById('loginPassword');
+            if (!el) return;
+            const visible = el.type === 'password';
+            el.type = visible ? 'text' : 'password';
+            document.getElementById('togglePassword').setAttribute('aria-pressed', String(visible));
+        }
+
+        (function () {
+            var isConfigured = @(isFirebaseConfigured ? "true" : "false");
+            var firebaseConfig = @Html.Raw(fbClientConfigJson);
+            var returnUrl = @Html.Raw(JsonSerializer.Serialize(returnUrl ?? string.Empty));
+            var btn = document.getElementById('btnFirebaseGoogleLogin');
+            var btnText = document.getElementById('btnGoogleText');
+            var alertBox = document.getElementById('googleAuthAlert');
+            if (!btn) return;
+
+            function showGoogleError(msg) {
+                if (!alertBox) return;
+                alertBox.innerHTML = msg;
+                alertBox.classList.remove('d-none');
+            }
+
+            function hideGoogleError() {
+                if (alertBox) alertBox.classList.add('d-none');
+            }
+
+            if (isConfigured && typeof firebase !== 'undefined') {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                }
+            }
+
+            btn.addEventListener('click', async function () {
+                hideGoogleError();
+
+                if (!isConfigured) {
+                    showGoogleError(
+                        '<strong>Chưa cấu hình khóa Firebase:</strong> Vui lòng mở <code>StudentManagement/appsettings.json</code>, điền <code>ApiKey</code>, <code>AuthDomain</code>, <code>ProjectId</code>, <code>AppId</code> từ Firebase Console (đã bật Google Sign-In) rồi khởi động lại web.'
+                    );
+                    return;
+                }
+
+                if (typeof firebase === 'undefined' || !firebase.auth) {
+                    showGoogleError('Không tải được Firebase SDK. Vui lòng kiểm tra kết nối Internet và thử lại.');
+                    return;
+                }
+
+                btn.disabled = true;
+                btnText.textContent = 'Đang kết nối Google...';
+
+                try {
+                    var provider = new firebase.auth.GoogleAuthProvider();
+                    provider.setCustomParameters({ prompt: 'select_account' });
+
+                    var result = await firebase.auth().signInWithPopup(provider);
+                    var idToken = await result.user.getIdToken(true);
+
+                    var antiForgeryInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                    var antiForgeryToken = antiForgeryInput ? antiForgeryInput.value : '';
+
+                    btnText.textContent = 'Đang xác thực tài khoản Sinh viên...';
+
+                    var resp = await fetch('@Url.Action("FirebaseGoogleLogin", "Account")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': antiForgeryToken
+                        },
+                        body: JSON.stringify({ idToken: idToken, returnUrl: returnUrl })
+                    });
+
+                    var data = await resp.json();
+                    if (resp.ok && data && data.success) {
+                        window.location.href = data.redirectUrl || '/';
+                        return;
+                    }
+
+                    // Đăng xuất phiên Firebase tạm nếu bị từ chối (VD: Email Admin/Giảng viên)
+                    await firebase.auth().signOut();
+                    showGoogleError((data && data.errorMessage) || 'Đăng nhập bằng Google thất bại.');
+                } catch (err) {
+                    if (err && err.code === 'auth/popup-closed-by-user') {
+                        showGoogleError('Bạn đã đóng cửa sổ đăng nhập Google.');
+                    } else if (err && err.code === 'auth/unauthorized-domain') {
+                        showGoogleError('Tên miền <code>localhost</code> chưa được thêm vào Authorized domains trong Firebase Authentication.');
+                    } else {
+                        showGoogleError('Lỗi đăng nhập Google: ' + (err && err.message ? err.message : 'Không xác định'));
+                    }
+                } finally {
+                    btn.disabled = false;
+                    btnText.textContent = 'Đăng nhập bằng Google (Sinh viên)';
+                }
+            });
+        })();
+    </script>
+}

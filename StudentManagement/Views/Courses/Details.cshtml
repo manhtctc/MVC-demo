@@ -1,0 +1,248 @@
+@model StudentManagement.Models.Course
+@{
+    ViewData["Title"] = "Chi tiết Khóa học & Phân công";
+    var gradeClassifier = ViewBag.GradeClassifier as StudentManagement.Services.Grading.IGradeClassifier;
+    bool isAdmin = User.IsInRole("Admin");
+    bool canGrade = isAdmin || User.IsInRole("Instructor");
+    bool canEnroll = isAdmin;
+    bool canViewRoster = isAdmin || User.IsInRole("Instructor");
+    var availableStudents = ViewBag.AvailableStudents as SelectList;
+    var attendanceSummary = ViewBag.AttendanceSummaryByStudent as Dictionary<int, (int Present, int Absent, int LateExcused)> ?? new();
+
+    var subjectPhoto = Model.CourseCode switch
+    {
+        "SE101" => Url.Content("~/images/it-se101-real.jpg"),
+        "SE102" => Url.Content("~/images/it-se102-real.jpg"),
+        "IS201" => Url.Content("~/images/it-is201-real.jpg"),
+        _ => Url.Content("~/images/it-se101-real.jpg")
+    };
+    var subjectFocus = Model.CourseCode switch
+    {
+        "SE101" => "Kiến trúc Hướng đối tượng, 5 nguyên lý SOLID, Design Patterns (Strategy, Repository) và Dependency Injection trong phát triển phần mềm quy mô lớn.",
+        "SE102" => "Xây dựng ứng dụng Web doanh nghiệp theo kiến trúc ASP.NET Core MVC, Middleware Pipeline, xác thực JWT Bearer và phân quyền đa vai trò (RBAC).",
+        "IS201" => "Thiết kế cơ sở dữ liệu quan hệ chuẩn 3NF, tối ưu hóa chỉ mục SQL trên PostgreSQL và tích hợp ánh xạ dữ liệu bền vững với .NET.",
+        _ => Model.Description ?? "Trang bị kiến thức nền tảng và kỹ năng thực hành dự án chuyên sâu thuộc ngành Công nghệ Thông tin."
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h3 class="fw-bold mb-0">Khóa học: @Model.Title (@Model.CourseCode)</h3>
+    <div class="d-inline-flex gap-2">
+        @if (canGrade)
+        {
+            <a asp-action="Attendance" asp-route-courseId="@Model.Id" class="btn btn-success fw-semibold text-nowrap">
+                ✓ Điểm danh lớp này
+            </a>
+        }
+        @if (isAdmin)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary text-nowrap">Sửa khóa học</a>
+        }
+        <a asp-action="Index" class="btn btn-secondary text-nowrap">Quay lại</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-warning text-dark fw-bold">Thông tin Khóa học</div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Mã khóa học:</strong> @Model.CourseCode</p>
+                <p class="mb-2"><strong>Tên khóa học:</strong> @Model.Title</p>
+                <p class="mb-2"><strong>Số tín chỉ:</strong> @Model.Credits</p>
+                <p class="mb-2"><strong>Mô tả:</strong> @(Model.Description ?? "Chưa có mô tả")</p>
+                <p class="mb-0">
+                    <strong>Giảng viên hiện tại:</strong>
+                    @if (Model.Instructor != null)
+                    {
+                        <span class="badge bg-success">@Model.Instructor.AcademicTitle @Model.Instructor.FullName</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Chưa phân công</span>
+                    }
+                </p>
+            </div>
+        </div>
+
+        @if (isAdmin)
+        {
+            <!-- Phân công Giảng viên (Chỉ Admin) -->
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-success text-white fw-bold">Phân công Giảng viên phụ trách</div>
+                <div class="card-body">
+                    <form asp-action="AssignInstructor" method="post">
+                        <input type="hidden" name="courseId" value="@Model.Id" />
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Chọn Giảng viên</label>
+                            <select name="instructorId" class="form-select" asp-items="ViewBag.InstructorId">
+                                <option value="">-- Chưa phân công / Hủy phân công --</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">Lưu Phân công Giảng viên</button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (canEnroll)
+        {
+            <!-- Ghi danh Sinh viên vào Khóa học (Admin & Student) -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white fw-bold">Ghi danh Sinh viên vào Khóa học</div>
+                <div class="card-body">
+                    @if (availableStudents != null && availableStudents.Any())
+                    {
+                        <form asp-action="EnrollStudent" method="post">
+                            <input type="hidden" name="courseId" value="@Model.Id" />
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Chọn Sinh viên</label>
+                                <select name="studentId" class="form-select" asp-items="availableStudents" required>
+                                    <option value="">-- Chọn sinh viên để ghi danh --</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">+ Ghi danh Sinh viên</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0 small">Tất cả sinh viên hiện tại đã được ghi danh vào khóa học này.</p>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Danh sách Sinh viên đã đăng ký (Chỉ Admin & Giảng viên) / Giới thiệu chuyên sâu môn CNTT (Sinh viên) -->
+    <div class="col-md-8">
+        @if (canViewRoster)
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Danh sách Sinh viên đã đăng ký (@Model.Enrollments.Count)</span>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a asp-action="Attendance" asp-route-courseId="@Model.Id" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold">
+                            ✓ Điểm danh sinh viên
+                        </a>
+                        <span class="badge bg-info text-dark">Xếp loại điểm qua IGradeClassificationStrategy (OCP)</span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-clean align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="col-compact">Mã SV</th>
+                                <th>Họ và tên</th>
+                                <th style="min-width: 170px;">Điểm số (0 - 10)</th>
+                                <th class="col-compact text-center">Xếp loại (OCP)</th>
+                                @if (canEnroll)
+                                {
+                                    <th class="col-actions">Thao tác</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.Enrollments.Any())
+                            {
+                                <tr>
+                                    <td colspan="@(canEnroll ? 5 : 4)" class="text-center text-muted py-4">Chưa có sinh viên nào đăng ký khóa học này.</td>
+                                </tr>
+                            }
+                            @foreach (var enrollment in Model.Enrollments)
+                            {
+                                var (label, badgeCss) = gradeClassifier != null
+                                    ? gradeClassifier.Classify(enrollment.Grade)
+                                    : ("Chưa có điểm", "bg-secondary");
+                                <tr>
+                                    <td class="col-compact"><span class="badge bg-primary">@enrollment.Student?.StudentCode</span></td>
+                                    <td class="text-nowrap">
+                                        <a asp-controller="Students" asp-action="Details" asp-route-id="@enrollment.StudentId" class="text-decoration-none fw-semibold">
+                                            @enrollment.Student?.FullName
+                                        </a>
+                                        @if (attendanceSummary.TryGetValue(enrollment.StudentId, out var att))
+                                        {
+                                            <div class="mt-1" style="font-size: 0.72rem;">
+                                                <span class="badge bg-success bg-opacity-10 text-success">Có mặt: @att.Present</span>
+                                                @if (att.Absent > 0)
+                                                {
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger ms-1">Vắng: @att.Absent</span>
+                                                }
+                                                @if (att.LateExcused > 0)
+                                                {
+                                                    <span class="badge bg-warning bg-opacity-25 text-dark ms-1">Muộn/Phép: @att.LateExcused</span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (canGrade)
+                                        {
+                                            <form asp-action="UpdateGrade" method="post" class="d-flex align-items-center gap-1 flex-nowrap">
+                                                <input type="hidden" name="enrollmentId" value="@enrollment.Id" />
+                                                <input type="hidden" name="courseId" value="@Model.Id" />
+                                                <input type="number" name="grade" value="@enrollment.Grade" step="0.1" min="0" max="10"
+                                                       class="form-control form-control-sm" placeholder="Nhập điểm" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success text-nowrap">Lưu</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-bold">@(enrollment.Grade?.ToString("F1") ?? "Chưa có điểm")</span>
+                                        }
+                                    </td>
+                                    <td class="col-compact text-center">
+                                        <span class="badge @badgeCss">@label</span>
+                                    </td>
+                                    @if (canEnroll)
+                                    {
+                                        <td class="col-actions">
+                                            <form asp-action="RemoveEnrollment" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Hủy đăng ký học phần của sinh viên này?');">
+                                                <input type="hidden" name="enrollmentId" value="@enrollment.Id" />
+                                                <input type="hidden" name="courseId" value="@Model.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Hủy ĐK</button>
+                                            </form>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm overflow-hidden">
+                <div class="ratio ratio-21x9 bg-dark">
+                    <img src="@subjectPhoto" alt="@Model.Title" class="w-100 h-100" style="object-fit: cover;" />
+                </div>
+                <div class="card-body p-4">
+                    <div class="text-uppercase small fw-bold text-primary mb-1">Chuyên đề Ngành Công nghệ Thông tin · @Model.CourseCode</div>
+                    <h4 class="fw-bold text-dark mb-3">Giới thiệu Chuyên sâu Học phần @Model.Title</h4>
+                    <p class="text-secondary mb-3">@subjectFocus</p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="small fw-bold text-dark mb-1">Phương pháp Đào tạo</div>
+                                <div class="small text-muted">Kết hợp lý thuyết nền tảng, thực hành Lab hàng tuần và bảo vệ đồ án cuối kỳ trước giảng viên.</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="small fw-bold text-dark mb-1">Định hướng Nghề nghiệp</div>
+                                <div class="small text-muted">Phù hợp lộ trình Kỹ sư Phần mềm (.NET Backend, Fullstack Web, Kiến trúc Hệ thống &amp; Dữ liệu).</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+                        <span class="small text-muted">Đăng ký được tự động xác nhận khi lớp còn chỗ.</span>
+                        <a asp-controller="Enrollments" asp-action="Index" class="btn btn-primary rounded-pill px-4 fw-semibold text-nowrap">
+                            Đăng ký Học phần này
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,534 @@
+@model StudentManagement.Models.AdminMailCenterViewModel
+@{
+    ViewData["Title"] = "Thông báo & Gmail Sinh viên (Admin)";
+    var enrolledStudents = Model.StudentRecipients.Where(s => s.HasEnrollment).ToList();
+    var otherStudents = Model.StudentRecipients.Where(s => !s.HasEnrollment).ToList();
+    bool defaultAllEnrolled = enrolledStudents.Count > 0;
+}
+
+<div class="adm-workspace">
+    <!-- 1. Đầu trang & Chỉ số tổng quan gửi thông báo -->
+    <div class="tch-sched-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small text-muted">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Tổng quan</a>
+                <span class="mx-2">/</span>
+                <span class="text-dark fw-semibold">Thông báo &amp; Gmail Sinh viên</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-success rounded-pill px-3 py-2">
+                    ✓ Cổng Sinh viên: Gửi thông báo ngay lập tức
+                </span>
+                <span class="badge @(Model.IsConfigured ? "bg-primary" : "bg-light text-secondary border") rounded-pill px-3 py-2">
+                    @(Model.IsConfigured ? $"✓ Gmail SMTP: {Model.Settings.SenderEmail}" : "Gmail SMTP ngoài: Tùy chọn (chưa bật)")
+                </span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <h1 class="tch-sched-title mb-1">TRUNG TÂM THÔNG BÁO &amp; THƯ GMAIL SINH VIÊN</h1>
+                <div class="small text-secondary">
+                    Gửi thông báo trực tiếp tới <strong>Hộp thư Cổng Sinh viên</strong> (hoạt động ngay cho mọi sinh viên đã đăng ký học) và tự động gửi thêm bản sao qua <strong>Gmail SMTP</strong> nếu đã cấu hình.
+                </div>
+            </div>
+
+            <div class="tch-sched-metrics">
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-dark">@Model.TotalCount</span>
+                    <span class="tch-metric-lbl">Tổng thông báo</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-primary">@Model.PortalDeliveredCount</span>
+                    <span class="tch-metric-lbl">Đã gửi Cổng SV</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-success">@Model.SentCount</span>
+                    <span class="tch-metric-lbl">Đã gửi Gmail</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-info">@Model.ReadByStudentCount</span>
+                    <span class="tch-metric-lbl">SV đã đọc</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Dải 2 cột đồng chiều cao: Soạn & Gửi thông báo cho SV đã đăng ký | Cấu hình Gmail SMTP tùy chọn -->
+    <div class="adm-band p-0">
+        <div class="row g-0 align-items-stretch">
+            <!-- Cột trái (Chính): Soạn & Gửi thông báo cho Sinh viên đã đăng ký học -->
+            <div class="col-lg-7 adm-split-col p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="adm-band-title">1. Gửi Thông báo tới Sinh viên đã đăng ký học</div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3">
+                        @Model.EnrolledStudentCount SV đã đăng ký học
+                    </span>
+                </div>
+                <p class="small text-muted mb-3">
+                    Chọn nhóm người nhận bên dưới và bấm gửi — sinh viên sẽ <strong>nhận ngay thông báo chính thức trên Cổng Sinh viên</strong> (không cần App Password) và nhận thêm qua Email nếu bật SMTP.
+                </p>
+
+                <form asp-action="SendCustomLetter" method="post" class="d-flex flex-column gap-3" id="sendNoticeForm">
+                    @Html.AntiForgeryToken()
+
+                    <!-- Chọn đối tượng nhận -->
+                    <div>
+                        <label class="form-label small fw-semibold mb-1">Đối tượng nhận thông báo</label>
+                        <div class="btn-group w-100" role="group" aria-label="Chế độ gửi thông báo">
+                            <input type="radio" class="btn-check" name="targetMode" id="modeAllEnrolled" value="all_enrolled"
+                                   @(defaultAllEnrolled ? "checked" : "") />
+                            <label class="btn btn-sm btn-outline-primary fw-semibold" for="modeAllEnrolled">
+                                👥 Tất cả SV đã ĐK học (@enrolledStudents.Count)
+                            </label>
+
+                            <input type="radio" class="btn-check" name="targetMode" id="modeByCourse" value="by_course" />
+                            <label class="btn btn-sm btn-outline-primary fw-semibold" for="modeByCourse">
+                                📚 Theo học phần (@Model.CourseRecipients.Count)
+                            </label>
+
+                            <input type="radio" class="btn-check" name="targetMode" id="modeSingle" value="single"
+                                   @(!defaultAllEnrolled ? "checked" : "") />
+                            <label class="btn btn-sm btn-outline-primary fw-semibold" for="modeSingle">
+                                👤 Chọn 1 sinh viên (@Model.StudentRecipients.Count)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Khối hiển thị theo chế độ chọn -->
+                    <div id="boxAllEnrolled" class="p-2 px-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 small">
+                        @if (enrolledStudents.Count == 0)
+                        {
+                            <span class="text-danger">Hiện chưa có sinh viên nào đăng ký học phần. Hãy chuyển sang chế độ <strong>Chọn 1 sinh viên</strong>.</span>
+                        }
+                        else
+                        {
+                            <div class="fw-semibold text-primary mb-1">
+                                Sẽ gửi ngay tới @enrolledStudents.Count sinh viên đã đăng ký học phần:
+                            </div>
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var s in enrolledStudents)
+                                {
+                                    <span class="badge bg-white text-dark border fw-normal">
+                                        <strong>@s.StudentCode</strong> · @s.FullName <span class="text-primary">(@s.CourseSummary)</span>
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div id="boxByCourse" class="d-none">
+                        <label class="form-label small fw-semibold mb-1">Chọn học phần cần gửi thông báo</label>
+                        <select name="courseId" id="courseSelect" class="form-select form-select-sm">
+                            @foreach (var c in Model.CourseRecipients)
+                            {
+                                <option value="@c.CourseId">
+                                    [@c.CourseCode] @c.Title — @c.EnrolledStudentCount SV đã đăng ký (@c.ApprovedStudentCount đã duyệt@(c.PendingStudentCount > 0 ? $", {c.PendingStudentCount} chờ duyệt" : ""))
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div id="boxSingleStudent" class="d-none">
+                        <label class="form-label small fw-semibold mb-1">Chọn sinh viên nhận thông báo</label>
+                        <select name="studentId" id="studentSelect" class="form-select form-select-sm">
+                            @if (enrolledStudents.Count > 0)
+                            {
+                                <optgroup label="Sinh viên đã đăng ký học (@enrolledStudents.Count)">
+                                    @foreach (var s in enrolledStudents)
+                                    {
+                                        <option value="@s.StudentId">
+                                            @s.StudentCode · @s.FullName [@s.CourseSummary] — @s.Email
+                                        </option>
+                                    }
+                                </optgroup>
+                            }
+                            @if (otherStudents.Count > 0)
+                            {
+                                <optgroup label="Sinh viên chưa đăng ký học phần (@otherStudents.Count)">
+                                    @foreach (var s in otherStudents)
+                                    {
+                                        <option value="@s.StudentId">
+                                            @s.StudentCode · @s.FullName — @s.Email
+                                        </option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Mẫu nội dung nhanh -->
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                            <span class="small text-muted me-1">Mẫu nhanh:</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 js-template-btn" style="font-size: 0.74rem;"
+                                    data-subject="[TCM.EDU] Thông báo Xác nhận Đăng ký Học phần &amp; Lịch học kỳ này"
+                                    data-body="Chúc mừng bạn đã hoàn tất đăng ký học phần trên Cổng Thông tin Sinh viên TCM.EDU. Vui lòng đăng nhập mục Thời khóa biểu để xem lịch học chi tiết và chuẩn bị tài liệu trước buổi học đầu tiên.">
+                                Xác nhận ĐK học
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 js-template-btn" style="font-size: 0.74rem;"
+                                    data-subject="[TCM.EDU] Thông báo Lịch học &amp; Phòng học tuần mới"
+                                    data-body="Phòng Đào tạo thông báo các lớp học phần kỳ này đã được cập nhật đầy đủ phòng học và giảng viên phụ trách trên hệ thống. Sinh viên lưu ý đi học đúng giờ và theo dõi trạng thái điểm danh hằng tuần.">
+                                Lịch học tuần
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 js-template-btn" style="font-size: 0.74rem;"
+                                    data-subject="[TCM.EDU] Nhắc nhở hoàn tất Học phí các học phần đã đăng ký"
+                                    data-body="Phòng Đào tạo nhắc nhở sinh viên kiểm tra mục Học phí trên Cổng Thông tin Sinh viên và hoàn tất nghĩa vụ học phí đúng thời hạn cho các học phần đã đăng ký.">
+                                Nhắc học phí
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 js-template-btn" style="font-size: 0.74rem;"
+                                    data-subject="[TCM.EDU] Thông báo Kế hoạch Kiểm tra &amp; Đánh giá cuối kỳ"
+                                    data-body="Các sinh viên đã đăng ký học phần lưu ý theo dõi lịch nộp đồ án, bài thực hành Lab và lịch vấn đáp cuối kỳ tại mục Khóa học &amp; Bảng điểm.">
+                                Lịch thi / Đồ án
+                            </button>
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Tiêu đề thông báo</label>
+                            <input type="text" name="subject" id="noticeSubject" class="form-control form-control-sm"
+                                   value="[TCM.EDU] Thông báo Xác nhận Đăng ký Học phần &amp; Lịch học kỳ này" required />
+                        </div>
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">Nội dung thông báo</label>
+                            <textarea name="content" id="noticeContent" rows="3" class="form-control form-control-sm"
+                                      placeholder="Nhập nội dung thông báo gửi tới sinh viên đã đăng ký học..." required>Chúc mừng bạn đã hoàn tất đăng ký học phần trên Cổng Thông tin Sinh viên TCM.EDU. Vui lòng đăng nhập mục Thời khóa biểu để xem lịch học chi tiết và theo dõi học phí kỳ này.</textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <small class="text-muted">
+                            @(Model.IsConfigured
+                                ? "Kênh gửi: Cổng Sinh viên + Gmail SMTP tự động."
+                                : "Kênh gửi: Hộp thư Cổng Sinh viên (gửi ngay, không cần App Password).")
+                        </small>
+                        <button type="submit" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold"
+                                @(Model.StudentRecipients.Count == 0 ? "disabled" : "")>
+                            ✉ Gửi thông báo ngay
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Cột phải (Tùy chọn): Cấu hình Gmail SMTP gửi thêm ra hộp thư Gmail ngoài -->
+            <div class="col-lg-5 p-4 bg-light bg-opacity-50 d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="adm-band-title">2. Gửi thêm ra Gmail ngoài (Tùy chọn)</div>
+                        <span class="badge bg-white text-secondary border small">@Model.ConfigSource</span>
+                    </div>
+                    <p class="small text-muted mb-2">
+                        Nếu muốn gửi <strong>thêm bản sao email thật</strong> về hộp thư Gmail của sinh viên, hãy nhập Gmail Admin và <strong>Mật khẩu ứng dụng Google (16 ký tự)</strong>.
+                    </p>
+
+                    <form asp-action="SaveSettings" method="post" class="d-flex flex-column gap-2">
+                        @Html.AntiForgeryToken()
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">Gmail người gửi (Admin)</label>
+                            <input type="email" name="senderEmail" value="@Model.Settings.SenderEmail"
+                                   class="form-control form-control-sm" placeholder="admin.tcm@gmail.com" />
+                        </div>
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">
+                                Mật khẩu ứng dụng Google (16 ký tự)
+                                @if (Model.HasAppPassword)
+                                {
+                                    <span class="text-success fw-normal">(Đã lưu · bỏ trống nếu giữ nguyên)</span>
+                                }
+                            </label>
+                            <input type="password" name="appPassword" autocomplete="new-password"
+                                   class="form-control form-control-sm"
+                                   placeholder="@(Model.HasAppPassword ? "•••••••••••••••• (đã cấu hình)" : "xxxx xxxx xxxx xxxx")" />
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">Tên hiển thị</label>
+                                <input type="text" name="senderDisplayName" value="@Model.Settings.SenderDisplayName"
+                                       class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1">URL Cổng Sinh viên</label>
+                                <input type="url" name="portalBaseUrl" value="@Model.Settings.PortalBaseUrl"
+                                       class="form-control form-control-sm" />
+                            </div>
+                        </div>
+
+                        <details class="small text-muted">
+                            <summary class="fw-semibold" style="cursor:pointer;">Cấu hình máy chủ SMTP nâng cao (@Model.Settings.SmtpHost:@Model.Settings.SmtpPort)</summary>
+                            <div class="row g-2 mt-1">
+                                <div class="col-8">
+                                    <input type="text" name="smtpHost" value="@Model.Settings.SmtpHost" class="form-control form-control-sm" placeholder="smtp.gmail.com" />
+                                </div>
+                                <div class="col-4">
+                                    <input type="number" name="smtpPort" value="@Model.Settings.SmtpPort" class="form-control form-control-sm" placeholder="587" />
+                                </div>
+                            </div>
+                        </details>
+
+                        <div class="d-flex flex-wrap gap-3 pt-1 small">
+                            <label class="form-check-label d-inline-flex align-items-center gap-1">
+                                <input type="checkbox" name="autoSendOnRegister" value="true" class="form-check-input mt-0"
+                                       @(Model.Settings.AutoSendOnRegister ? "checked" : "") />
+                                <span>Tự gửi khi SV Đăng ký</span>
+                            </label>
+                            <label class="form-check-label d-inline-flex align-items-center gap-1">
+                                <input type="checkbox" name="autoSendOnLogin" value="true" class="form-check-input mt-0"
+                                       @(Model.Settings.AutoSendOnLogin ? "checked" : "") />
+                                <span>Tự gửi khi Đăng nhập</span>
+                            </label>
+                            <label class="form-check-label d-inline-flex align-items-center gap-1">
+                                <input type="checkbox" name="autoSendOnEnrollmentApproved" value="true" class="form-check-input mt-0"
+                                       @(Model.Settings.AutoSendOnEnrollmentApproved ? "checked" : "") />
+                                <span>Tự gửi khi duyệt ĐK học</span>
+                            </label>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener" class="small text-decoration-none">
+                                🔑 Lấy App Password Google &nearr;
+                            </a>
+                            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                                Lưu cấu hình SMTP
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Đồng bộ & Kiểm thử SMTP -->
+                <div class="pt-3 border-top d-flex flex-column gap-2">
+                    @if (Model.IsConfigured && Model.UnsentEmailCount > 0)
+                    {
+                        <form asp-action="SyncGmailAll" method="post" class="d-flex justify-content-between align-items-center bg-white border rounded-3 px-3 py-2">
+                            @Html.AntiForgeryToken()
+                            <span class="small text-secondary">Có <strong>@Model.UnsentEmailCount</strong> thông báo chưa gửi bản sao Gmail</span>
+                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3 py-0 fw-semibold" style="font-size: 0.76rem;">
+                                ↻ Đẩy hết ra Gmail
+                            </button>
+                        </form>
+                    }
+                    <form asp-action="SendTest" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                        @Html.AntiForgeryToken()
+                        <span class="small fw-bold text-secondary text-nowrap">Thử SMTP:</span>
+                        <input type="email" name="testEmail" class="form-control form-control-sm flex-grow-1"
+                               style="min-width: 170px;" placeholder="Nhập email nhận thư thử..." required />
+                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold text-nowrap">
+                            Gửi thử
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Nhật ký tất cả Thông báo & Bức thư đã phát hành -->
+    <div class="adm-band border-bottom-0">
+        <div class="adm-band-header flex-wrap gap-2">
+            <div>
+                <div class="adm-band-title">Danh sách Thông báo &amp; Thư đã gửi cho Sinh viên (@Model.Records.Count)</div>
+                <div class="text-muted" style="font-size: 0.78rem;">Bấm <strong>Xem thư</strong> để kiểm tra nguyên bản bức thư chính thức mà sinh viên nhìn thấy trên Cổng Sinh viên &amp; Gmail</div>
+            </div>
+        </div>
+
+        @if (Model.Records.Count == 0)
+        {
+            <div class="p-4 text-center text-muted small">
+                Chưa có thông báo nào được phát hành. Hãy chọn <strong>Tất cả SV đã ĐK học</strong> ở mục 1 và bấm <strong>Gửi thông báo ngay</strong>.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small adm-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã thư</th>
+                            <th>Sinh viên &amp; Email</th>
+                            <th>Sự kiện &amp; Tiêu đề</th>
+                            <th>Thời gian</th>
+                            <th class="text-center">Kênh Cổng SV &amp; Gmail</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rec in Model.Records)
+                        {
+                            var vnTime = rec.OccurredAt.ToOffset(TimeSpan.FromHours(7));
+                            string eventLabel = rec.EventType switch
+                            {
+                                StudentMailEventType.Register => "Đăng ký tài khoản",
+                                StudentMailEventType.EnrollmentApproved => "Duyệt đăng ký học phần",
+                                StudentMailEventType.EnrollmentRejected => "Từ chối học phần",
+                                StudentMailEventType.CustomAdminNotice => "Thông báo Admin",
+                                _ => "Đăng nhập Cổng SV"
+                            };
+                            string eventBadge = rec.EventType switch
+                            {
+                                StudentMailEventType.Register => "bg-primary bg-opacity-10 text-primary",
+                                StudentMailEventType.EnrollmentApproved => "bg-success bg-opacity-10 text-success",
+                                StudentMailEventType.EnrollmentRejected => "bg-danger bg-opacity-10 text-danger",
+                                StudentMailEventType.CustomAdminNotice => "bg-info bg-opacity-25 text-dark",
+                                _ => "bg-secondary bg-opacity-10 text-secondary"
+                            };
+                            <tr>
+                                <td class="ps-4 fw-bold font-monospace text-primary text-nowrap">@rec.LetterCode</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">
+                                        @if (!string.IsNullOrWhiteSpace(rec.StudentCode))
+                                        {
+                                            <span class="badge bg-primary bg-opacity-10 text-primary me-1">@rec.StudentCode</span>
+                                        }
+                                        @rec.FullName
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.76rem;">@(string.IsNullOrWhiteSpace(rec.Email) ? "Chỉ Cổng Sinh viên" : rec.Email)</div>
+                                </td>
+                                <td>
+                                    <span class="badge @eventBadge rounded-pill px-2">@eventLabel</span>
+                                    <div class="fw-semibold text-dark mt-1 text-truncate" style="max-width: 280px;" title="@rec.Subject">@rec.Subject</div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">@rec.AuthMethod</div>
+                                </td>
+                                <td class="text-muted text-nowrap">
+                                    <div>@vnTime.ToString("dd/MM/yyyy HH:mm")</div>
+                                    @if (rec.SentAt.HasValue)
+                                    {
+                                        <div class="text-success" style="font-size: 0.72rem;">Gmail: @rec.SentAt.Value.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm:ss")</div>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex flex-column align-items-center gap-1">
+                                        <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-center">
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">✓ Đã gửi Cổng SV</span>
+                                            @if (rec.IsReadByStudent)
+                                            {
+                                                <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-2">👁 SV đã đọc</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-light text-muted border rounded-pill px-2">SV chưa đọc</span>
+                                            }
+                                        </div>
+
+                                        @if (rec.Status == StudentMailStatus.Sent)
+                                        {
+                                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2">✉ Đã gửi Gmail</span>
+                                        }
+                                        else if (rec.Status == StudentMailStatus.Pending)
+                                        {
+                                            <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-2">⏳ Đang đẩy Gmail...</span>
+                                        }
+                                        else if (rec.Status == StudentMailStatus.Failed)
+                                        {
+                                            <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2" title="@rec.ErrorMessage">✕ Lỗi gửi Gmail</span>
+                                        }
+                                        else if (!StudentManagement.Services.Auth.StudentAccountMail.IsDeliverableExternalEmail(rec.Email, out _))
+                                        {
+                                            <span class="text-muted" style="font-size: 0.71rem;">Email nội bộ (Chỉ Cổng SV)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted" style="font-size: 0.71rem;">Gmail ngoài: Chưa gửi</span>
+                                        }
+
+                                        @if (!string.IsNullOrWhiteSpace(rec.ErrorMessage))
+                                        {
+                                            <div class="text-danger" style="font-size: 0.7rem; max-width: 230px;">@rec.ErrorMessage</div>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fw-semibold js-preview-letter"
+                                            data-id="@rec.Id"
+                                            data-title="@rec.LetterCode — @rec.Subject">
+                                        ✉ Xem thư
+                                    </button>
+                                    @if (Model.IsConfigured && StudentManagement.Services.Auth.StudentAccountMail.IsDeliverableExternalEmail(rec.Email, out _))
+                                    {
+                                        <form asp-action="Resend" method="post" class="d-inline ms-1">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@rec.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0 fw-semibold">
+                                                @(rec.Status == StudentMailStatus.Sent ? "↻ Gửi lại Gmail" : "➤ Gửi Gmail")
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Xem trước nguyên bản Bức thư điện tử -->
+<div class="modal fade" id="mailPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg overflow-hidden">
+            <div class="modal-header bg-primary text-white py-2 px-3">
+                <h6 class="modal-title fw-bold mb-0 text-truncate" id="mailPreviewTitle">Xem trước Bức thư Thông báo</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <a id="mailPreviewFullLink" href="#" target="_blank" class="btn btn-sm btn-light rounded-pill px-2 py-0 fw-semibold" style="font-size: 0.75rem;">
+                        Mở tab mới &nearr;
+                    </a>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0" style="background: #eef3fa;">
+                <iframe id="mailPreviewFrame" title="Nội dung bức thư" style="width: 100%; height: 72vh; border: 0; display: block;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var modeRadios = document.querySelectorAll('input[name="targetMode"]');
+            var boxAll = document.getElementById('boxAllEnrolled');
+            var boxCourse = document.getElementById('boxByCourse');
+            var boxSingle = document.getElementById('boxSingleStudent');
+            var courseSelect = document.getElementById('courseSelect');
+            var studentSelect = document.getElementById('studentSelect');
+
+            function syncTargetMode() {
+                var selected = document.querySelector('input[name="targetMode"]:checked')?.value || 'all_enrolled';
+                boxAll?.classList.toggle('d-none', selected !== 'all_enrolled');
+                boxCourse?.classList.toggle('d-none', selected !== 'by_course');
+                boxSingle?.classList.toggle('d-none', selected !== 'single');
+                if (courseSelect) courseSelect.required = (selected === 'by_course');
+                if (studentSelect) studentSelect.required = (selected === 'single');
+            }
+
+            modeRadios.forEach(function (r) { r.addEventListener('change', syncTargetMode); });
+            syncTargetMode();
+
+            var subjectInput = document.getElementById('noticeSubject');
+            var contentInput = document.getElementById('noticeContent');
+            document.querySelectorAll('.js-template-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (subjectInput) subjectInput.value = btn.getAttribute('data-subject') || '';
+                    if (contentInput) contentInput.value = btn.getAttribute('data-body') || '';
+                });
+            });
+
+            var modalEl = document.getElementById('mailPreviewModal');
+            var frame = document.getElementById('mailPreviewFrame');
+            var titleEl = document.getElementById('mailPreviewTitle');
+            var fullLink = document.getElementById('mailPreviewFullLink');
+
+            document.querySelectorAll('.js-preview-letter').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var id = btn.getAttribute('data-id');
+                    var title = btn.getAttribute('data-title') || 'Bức thư Thông báo TCM.EDU';
+                    var url = '/AdminMail/Preview/' + encodeURIComponent(id);
+                    if (titleEl) titleEl.textContent = title;
+                    if (frame) frame.src = url;
+                    if (fullLink) fullLink.href = url;
+                    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.show();
+                });
+            });
+        })();
+    </script>
+}

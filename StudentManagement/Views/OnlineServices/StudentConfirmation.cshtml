@@ -1,0 +1,241 @@
+@model StudentManagement.Models.StudentConfirmationViewModel
+@{
+    ViewData["Title"] = "Đăng ký xác nhận sinh viên";
+    var majorName = Model.CurrentStudent?.Major ?? "Công nghệ Thông tin";
+    string FormatBalance(decimal bal) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "VND {0:N0} đ", bal);
+}
+
+<div class="os-page">
+    <!-- Breadcrumb giống Cổng thông tin học thuật -->
+    <div class="os-breadcrumb d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Home</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">TCM.EDU Academic Portal</span>
+        </div>
+        <a asp-controller="OnlineServices" asp-action="Index" class="os-top-link">
+            &larr; Danh sách dịch vụ trực tuyến
+        </a>
+    </div>
+
+    <!-- Tiêu đề & Hướng dẫn chính giữa y hệt mẫu -->
+    <div class="text-center mb-4">
+        <h1 class="os-title mb-2">ĐĂNG KÝ XÁC NHẬN SINH VIÊN</h1>
+        <p class="os-confirm-subtitle mx-auto">
+            YOU ARE REQUIRED TO FULFILL BLANK BOXES BELOW TO FINISH YOUR REQUEST AND ATTACH SUPPORTING DOCUMENTS (IF ANY) BEFORE SUBMITTING THIS FORM
+        </p>
+    </div>
+
+    <!-- Dải 5 cột thông tin sinh viên & kỳ đợt dịch vụ -->
+    <div class="os-confirm-meta-grid mb-4">
+        <div class="os-meta-col">
+            <div class="os-meta-label">DỊCH VỤ</div>
+            <div class="os-meta-pill-primary">Đăng ký xác nhận sinh viên</div>
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">KỲ ĐỢT DỊCH VỤ:</div>
+            <input type="text" class="os-meta-readonly" value="@Model.ServicePeriod" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">TRẠNG THÁI SINH VIÊN</div>
+            <input type="text" class="os-meta-readonly" value="@Model.StudentStatusLabel" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">SỐ DƯ</div>
+            <input type="text" class="os-meta-readonly" value="@FormatBalance(Model.AccountBalance)" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">NGÀNH HỌC</div>
+            <input type="text" class="os-meta-readonly" value="@majorName" readonly />
+        </div>
+    </div>
+
+    <!-- Biểu mẫu bảng 2 cột bo góc y hệt ảnh mẫu -->
+    <form asp-controller="OnlineServices" asp-action="SubmitStudentConfirmation" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger small mb-3"></div>
+
+        <div class="os-confirm-card">
+            <table class="os-confirm-table">
+                <tbody>
+                    <!-- 1. Mục đích -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Mục đích
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.Purpose" class="form-select os-confirm-control">
+                                <option value="Hoãn nghĩa vụ">Hoãn nghĩa vụ</option>
+                                <option value="Vay vốn sinh viên">Vay vốn sinh viên</option>
+                                <option value="Xác nhận ưu đãi / Làm thẻ xe buýt">Xác nhận ưu đãi / Làm thẻ xe buýt</option>
+                                <option value="Hồ sơ thực tập / Xin việc làm">Hồ sơ thực tập / Xin việc làm</option>
+                                <option value="Bổ sung hồ sơ Visa / Du học / Học bổng">Bổ sung hồ sơ Visa / Du học / Học bổng</option>
+                                <option value="Mục đích khác">Mục đích khác</option>
+                            </select>
+                            <span asp-validation-for="Form.Purpose" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 2. Số điện thoại (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Số điện thoại (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <input asp-for="Form.PhoneNumber" type="tel" class="form-control os-confirm-control" placeholder="Nhập số điện thoại liên hệ..." required />
+                            <span asp-validation-for="Form.PhoneNumber" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 3. Loại xác nhận (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Loại xác nhận (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.ConfirmationType" id="confirmTypeSelect" class="form-select os-confirm-control">
+                                <option value="Xác nhận theo mẫu nhà trường" data-fee="20000">Xác nhận theo mẫu nhà trường</option>
+                                <option value="Xác nhận theo mẫu song ngữ (Việt - Anh)" data-fee="30000">Xác nhận theo mẫu song ngữ (Việt - Anh)</option>
+                                <option value="Xác nhận theo mẫu cá nhân / cơ quan ngoài" data-fee="20000">Xác nhận theo mẫu cá nhân / cơ quan ngoài</option>
+                            </select>
+                            <span asp-validation-for="Form.ConfirmationType" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 4. Pháp Nhân -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Pháp Nhân:
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <span class="fw-medium text-dark">@Model.LegalEntity</span>
+                        </td>
+                    </tr>
+
+                    <!-- 5. Hình thức nhận kết quả (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Hình thức nhận kết quả (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.DeliveryMethod" class="form-select os-confirm-control">
+                                <option value="Nhận trực tiếp tại phòng DVSV">Nhận trực tiếp tại phòng DVSV</option>
+                                <option value="Nhận bản scan PDF qua Email sinh viên">Nhận bản scan PDF qua Email sinh viên</option>
+                                <option value="Chuyển phát nhanh qua bưu điện">Chuyển phát nhanh qua bưu điện</option>
+                            </select>
+                            <span asp-validation-for="Form.DeliveryMethod" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 6. Ghi chú / Mô tả chi tiết + bộ đếm 0 / 500 ký tự -->
+                    <tr>
+                        <td class="os-confirm-label-col align-top pt-4">
+                            <span class="os-bullet"></span>Ghi chú / Mô tả
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <textarea asp-for="Form.Description"
+                                      id="confirmDescTextarea"
+                                      rows="4"
+                                      maxlength="500"
+                                      class="form-control os-confirm-control"
+                                      placeholder="Nhập thêm thông tin yêu cầu (nếu có)..."></textarea>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <span asp-validation-for="Form.Description" class="text-danger small"></span>
+                                <span class="text-muted small" id="confirmCharCounter">0 / 500 ký tự</span>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 7. Phí dịch vụ -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Phí dịch vụ
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <input type="text"
+                                   id="confirmFeeInput"
+                                   class="form-control os-confirm-readonly"
+                                   value="@((long)Model.DefaultServiceFee)"
+                                   readonly />
+                        </td>
+                    </tr>
+
+                    <!-- 8. Tài liệu đính kèm (Choose file | Browse) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Tài liệu đính kèm
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <div class="os-file-picker">
+                                <input type="file" name="attachment" id="confirmFileInput" class="d-none" />
+                                <input type="text" id="confirmFileName" class="form-control os-file-display" value="Choose file" readonly />
+                                <button type="button" id="confirmBrowseBtn" class="os-file-browse-btn">Browse</button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 9. File mẫu (link tải trực tiếp) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span><a asp-controller="OnlineServices" asp-action="DownloadConfirmationTemplate" class="os-template-link">File mẫu</a>
+                        </td>
+                        <td class="os-confirm-input-col"></td>
+                    </tr>
+
+                    <!-- 10. Ghi chú pháp nhân & Nút SUBMIT -->
+                    <tr class="os-confirm-footer-row">
+                        <td class="os-confirm-label-col align-top">
+                            <div class="os-legal-note">
+                                Nếu SV không chắc chắn pháp nhân Trường/Khối, vui lòng xem mục "LEGAL ENTITY" trong profile để chọn và điền đúng template!
+                            </div>
+                        </td>
+                        <td class="os-confirm-input-col align-bottom text-end">
+                            <button type="submit" class="os-btn-submit">SUBMIT</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var desc = document.getElementById('confirmDescTextarea');
+            var counter = document.getElementById('confirmCharCounter');
+            if (desc && counter) {
+                function updateCount() {
+                    counter.textContent = (desc.value ? desc.value.length : 0) + ' / 500 ký tự';
+                }
+                desc.addEventListener('input', updateCount);
+                updateCount();
+            }
+
+            var typeSelect = document.getElementById('confirmTypeSelect');
+            var feeInput = document.getElementById('confirmFeeInput');
+            if (typeSelect && feeInput) {
+                function syncFee() {
+                    var opt = typeSelect.options[typeSelect.selectedIndex];
+                    feeInput.value = opt ? (opt.getAttribute('data-fee') || '20000') : '20000';
+                }
+                typeSelect.addEventListener('change', syncFee);
+                syncFee();
+            }
+
+            var fileInput = document.getElementById('confirmFileInput');
+            var fileDisplay = document.getElementById('confirmFileName');
+            var browseBtn = document.getElementById('confirmBrowseBtn');
+            if (fileInput && fileDisplay && browseBtn) {
+                browseBtn.addEventListener('click', function () { fileInput.click(); });
+                fileDisplay.addEventListener('click', function () { fileInput.click(); });
+                fileInput.addEventListener('change', function () {
+                    fileDisplay.value = (fileInput.files && fileInput.files.length > 0)
+                        ? fileInput.files[0].name
+                        : 'Choose file';
+                });
+            }
+        })();
+    </script>
+}

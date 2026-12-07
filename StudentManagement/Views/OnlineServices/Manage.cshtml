@@ -1,0 +1,158 @@
+@model StudentManagement.Models.AdminOnlineServiceManageViewModel
+@{
+    ViewData["Title"] = "Quản lý & Duyệt Dịch vụ Trực tuyến";
+    string FormatVnd(decimal amount) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "{0:N0} đ", amount);
+}
+
+<div class="pka-portal-wrap">
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">Phòng Đào tạo &amp; Dịch vụ Sinh viên TCM.EDU</div>
+            <h2 class="fw-bold mb-1">Quản lý Đơn Dịch vụ Trực tuyến</h2>
+            <div class="small opacity-90">
+                Hiện có <strong>@Model.PendingRows.Count đơn hành chính đang chờ xử lý</strong> và @Model.ProcessedRows.Count đơn đã hoàn tất.
+            </div>
+        </div>
+        <a asp-controller="AttendanceRecovery" asp-action="Index"
+           class="btn btn-light btn-sm rounded-pill px-3 fw-bold text-primary shadow-sm">
+            Khôi phục điểm danh (@Model.PendingAttendanceRecoveryCount) &rarr;
+        </a>
+    </section>
+
+    <section class="pka-board-card mb-4">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Yêu cầu Đang xử lý / Chờ thanh toán</span>
+            <span class="badge bg-warning text-dark rounded-pill px-3">@Model.PendingRows.Count đơn</span>
+        </div>
+
+        @if (Model.PendingRows.Count == 0)
+        {
+            <div class="p-4 text-center text-muted small">Hiện không có đơn dịch vụ trực tuyến nào đang chờ xử lý.</div>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var item in Model.PendingRows)
+                {
+                    var req = item.Request;
+                    <div class="list-group-item p-4">
+                        <div class="row g-3 align-items-center">
+                            <div class="col-lg-7">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="badge bg-dark">@req.OrderCode</span>
+                                    <span class="badge bg-primary rounded-pill">@item.StudentCode</span>
+                                    <strong class="text-dark">@item.StudentName</strong>
+                                    @if (req.Status == OnlineServiceStatus.WaitingPayment)
+                                    {
+                                        <span class="badge bg-danger">Chờ thanh toán (@FormatVnd(req.Fee))</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info text-dark">Đang xử lý</span>
+                                    }
+                                </div>
+                                <div class="fw-bold text-primary mb-1">@req.ServiceName</div>
+                                @if (!string.IsNullOrWhiteSpace(item.CourseLabel))
+                                {
+                                    <div class="small text-muted mb-1">
+                                        Học phần: <strong>@item.CourseLabel</strong>
+                                        @if (req.SessionDate.HasValue)
+                                        {
+                                            <span> &middot; Ngày <strong>@req.SessionDate.Value.ToString("dd/MM/yyyy")</strong> &middot; Slot @req.SlotIndex (@req.Room)</span>
+                                        }
+                                    </div>
+                                }
+                                <div class="small bg-light border rounded p-2 px-3">
+                                    <div><strong>Nội dung:</strong> @req.Details</div>
+                                    @if (!string.IsNullOrWhiteSpace(req.AttachmentName))
+                                    {
+                                        <div class="text-primary mt-1"><strong>Đính kèm:</strong> @req.AttachmentName</div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="col-lg-5">
+                                @if (req.Status == OnlineServiceStatus.WaitingPayment)
+                                {
+                                    <div class="alert alert-warning small mb-0">
+                                        Đơn đang chờ sinh viên hoàn tất lệ phí <strong>@FormatVnd(req.Fee)</strong> tại mục Học phí (Debtlist).
+                                    </div>
+                                }
+                                else
+                                {
+                                    <form asp-action="Review" method="post" class="d-flex flex-column gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@req.Id" />
+                                        <input type="text" name="notificationMessage" class="form-control form-control-sm"
+                                               placeholder="Ghi chú thông báo phản hồi (tùy chọn)..." />
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" name="approve" value="true"
+                                                    class="btn btn-sm btn-success fw-semibold rounded-pill flex-grow-1">
+                                                ✓ Đồng ý yêu cầu (Close)
+                                            </button>
+                                            <button type="submit" name="approve" value="false"
+                                                    class="btn btn-sm btn-outline-danger fw-semibold rounded-pill flex-grow-1">
+                                                ✕ Từ chối
+                                            </button>
+                                        </div>
+                                    </form>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="pka-board-card">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Lịch sử Đơn dịch vụ đã hoàn tất</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Mã đơn</th>
+                        <th>Sinh viên</th>
+                        <th>Loại dịch vụ</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th>Thông báo</th>
+                        <th class="pe-4 text-center">Đánh giá</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.ProcessedRows)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-bold">@item.Request.OrderCode</td>
+                            <td>
+                                <div class="fw-semibold">@item.StudentName</div>
+                                <div class="text-muted">@item.StudentCode</div>
+                            </td>
+                            <td class="fw-semibold text-primary">@item.Request.ServiceName</td>
+                            <td class="text-center">
+                                @if (item.Request.Status == OnlineServiceStatus.Closed)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">Close</span>
+                                }
+                                else if (item.Request.Status == OnlineServiceStatus.Rejected)
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">Từ chối</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3">Đã hủy</span>
+                                }
+                            </td>
+                            <td class="text-muted">@item.Request.NotificationMessage</td>
+                            <td class="pe-4 text-center">
+                                @(item.Request.Rating.HasValue ? $"★ {item.Request.Rating}/5" : "—")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

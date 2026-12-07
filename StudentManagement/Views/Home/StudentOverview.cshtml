@@ -1,0 +1,498 @@
+@model StudentManagement.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Cổng Thông tin Sinh viên";
+    int? studentId = ViewBag.CurrentStudentId as int?;
+    string studentName = ViewBag.CurrentStudentName as string ?? User.Identity?.Name ?? "Sinh viên";
+    var studentLetters = ViewBag.StudentLetters as List<StudentManagement.Models.StudentMailRecord> ?? new();
+    int totalLetterCount = ViewBag.TotalLetterCount is int tCnt ? tCnt : studentLetters.Count;
+    int unreadLetterCount = ViewBag.UnreadLetterCount is int cnt ? cnt : 0;
+
+    var now = DateTime.Now;
+    string greeting = now.Hour < 12 ? "Chào buổi sáng," : (now.Hour < 18 ? "Chào buổi chiều," : "Chào buổi tối,");
+    string vnDay = now.DayOfWeek switch
+    {
+        DayOfWeek.Monday => "Thứ Hai",
+        DayOfWeek.Tuesday => "Thứ Ba",
+        DayOfWeek.Wednesday => "Thứ Tư",
+        DayOfWeek.Thursday => "Thứ Năm",
+        DayOfWeek.Friday => "Thứ Sáu",
+        DayOfWeek.Saturday => "Thứ Bảy",
+        _ => "Chủ Nhật"
+    };
+    string vnDate = $"{vnDay}, ngày {now:dd/MM/yyyy}";
+}
+
+<div class="pka-portal-wrap">
+    <!-- 1. Banner Chào mừng Xanh Dương (Phong cách Cổng Sinh viên Phenikaa) -->
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">@greeting</div>
+            <h2 class="fw-bold mb-2" style="font-size: clamp(1.55rem, 2.4vw, 2.1rem); letter-spacing: -0.01em;">
+                @studentName
+            </h2>
+            <div class="d-inline-flex align-items-center gap-2 small opacity-90">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/>
+                </svg>
+                <span>@vnDate</span>
+            </div>
+        </div>
+
+        <div class="pka-welcome-cap d-none d-sm-inline-flex">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+        </div>
+    </section>
+
+    <!-- 2. Sáu Ô Truy cập Nhanh (Đăng ký học, Thời khóa biểu, Học phí, Khôi phục điểm danh, Bảng điểm, Học liệu) -->
+    <section class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-4">
+            <a asp-controller="Enrollments" asp-action="Index" class="pka-quick-card">
+                <span class="pka-quick-icon" style="background: #2563eb;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/>
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Học tập</div>
+                    <div class="fw-bold text-dark">Đăng ký học</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <a asp-controller="Courses" asp-action="Index" class="pka-quick-card">
+                <span class="pka-quick-icon" style="background: #f59e0b;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/>
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Lịch</div>
+                    <div class="fw-bold text-dark">Thời khóa biểu</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <a asp-controller="Tuition" asp-action="Index" class="pka-quick-card">
+                <span class="pka-quick-icon" style="background: #0ea5e9;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Tài chính</div>
+                    <div class="fw-bold text-dark">Học phí &amp; Thanh toán</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <a asp-controller="OnlineServices" asp-action="Index" class="pka-quick-card">
+                <span class="pka-quick-icon" style="background: #1d4ed8;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm1 15v-2h-4v-2h4v-2l3 3-3 3zm-2-8V3.5L18.5 9H13z"/>
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Hành chính &amp; Điểm danh</div>
+                    <div class="fw-bold text-dark">Dịch vụ trực tuyến</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            @if (studentId.HasValue)
+            {
+                <a asp-controller="Students" asp-action="Details" asp-route-id="@studentId.Value" class="pka-quick-card">
+                    <span class="pka-quick-icon" style="background: #10b981;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Kết quả</div>
+                        <div class="fw-bold text-dark">Bảng điểm</div>
+                    </div>
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Enrollments" asp-action="Index" class="pka-quick-card">
+                    <span class="pka-quick-icon" style="background: #10b981;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Kết quả</div>
+                        <div class="fw-bold text-dark">Hồ sơ học tập</div>
+                    </div>
+                </a>
+            }
+        </div>
+
+        <div class="col-sm-6 col-xl-4">
+            <a href="#video-mon-hoc" class="pka-quick-card">
+                <span class="pka-quick-icon" style="background: #ef4444;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/>
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-uppercase text-muted fw-bold" style="font-size: 0.68rem; letter-spacing: 0.06em;">Học liệu</div>
+                    <div class="fw-bold text-dark">Video &amp; Thông báo</div>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- 2b. Thông báo mới nhất gửi riêng tới Sinh viên từ Admin / Phòng Đào tạo -->
+    @if (studentLetters.Count > 0)
+    {
+        <section class="pka-board-card mb-4 border-primary border-opacity-25">
+            <div class="pka-board-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="pka-board-title">📩 Hộp thư Thông báo gửi tới bạn</span>
+                    @if (unreadLetterCount > 0)
+                    {
+                        <span class="badge bg-danger rounded-pill px-2">@unreadLetterCount mới</span>
+                    }
+                </div>
+                <a asp-controller="StudentNotifications" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                    Mở hộp thư (@totalLetterCount) &rarr;
+                </a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var letter in studentLetters)
+                {
+                    var vnTime = letter.OccurredAt.ToOffset(TimeSpan.FromHours(7));
+                    <a asp-controller="StudentNotifications" asp-action="Preview" asp-route-id="@letter.Id" target="_blank"
+                       class="pka-notice-item @(letter.IsReadByStudent ? "" : "bg-primary bg-opacity-10 rounded-3 px-2")">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="@(letter.IsReadByStudent ? "#64748b" : "#1d4ed8")" class="mt-1 flex-shrink-0">
+                            <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
+                        </svg>
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                @if (!letter.IsReadByStudent)
+                                {
+                                    <span class="badge bg-danger rounded-pill" style="font-size: 0.65rem;">Mới</span>
+                                }
+                                <span class="fw-semibold small pka-notice-title">@letter.Subject</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.76rem;">
+                                @letter.LetterCode · @vnTime.ToString("HH:mm dd/MM/yyyy") · @letter.AuthMethod
+                            </div>
+                        </div>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- 3. Hai Bảng Tin Nhà trường & Tin Đào tạo (Giống mẫu Cổng Sinh viên) -->
+    <section class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="pka-board-card">
+                <div class="pka-board-header">
+                    <span class="pka-board-title">Tin Nhà trường</span>
+                    <a asp-controller="Courses" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        Xem lịch học
+                    </a>
+                </div>
+
+                <a asp-controller="Enrollments" asp-action="Index" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            Thông báo Kế hoạch đăng ký học phần Công nghệ Thông tin học kỳ năm học 2026
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">19/11/2026</div>
+                    </div>
+                </a>
+
+                <a asp-controller="Courses" asp-action="Index" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            Hướng dẫn theo dõi Thời khóa biểu theo tuần (Slot 1 - Slot 6) và trạng thái điểm danh
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">16/11/2026</div>
+                    </div>
+                </a>
+
+                <a href="#chuyen-de-cntt" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            Quy định xét duyệt yêu cầu ghi danh (tối đa 5 học phần) và chuẩn đánh giá tín chỉ Hệ 10
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">10/11/2026</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="pka-board-card">
+                <div class="pka-board-header">
+                    <span class="pka-board-title">Tin Đào tạo &amp; Học phần</span>
+                    <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        Đăng ký ngay
+                    </a>
+                </div>
+
+                <a href="#video-mon-hoc" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            SE101_Đề cương &amp; Đồ án Kiến trúc Phần mềm (5 nguyên lý SOLID &amp; Design Patterns)
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">18/11/2026</div>
+                    </div>
+                </a>
+
+                <a href="#video-mon-hoc" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            SE102_Kế hoạch thực hành Lab phát triển ứng dụng Web ASP.NET Core MVC &amp; JWT
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">15/11/2026</div>
+                    </div>
+                </a>
+
+                <a href="#video-mon-hoc" class="pka-notice-item">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" class="mt-1 flex-shrink-0">
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                    </svg>
+                    <div>
+                        <div class="fw-semibold small pka-notice-title mb-1">
+                            IS201_Lịch thực hành chuẩn hóa CSDL quan hệ &amp; tối ưu truy vấn trên PostgreSQL
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">12/11/2026</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Video Giới thiệu Học phần Nội bộ (HTML5 Video, không dùng YouTube) -->
+    <section id="video-mon-hoc" class="pka-board-card mb-4">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Video Giới thiệu Các Học phần CNTT</span>
+            <a asp-controller="Courses" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                Xem thời khóa biểu &rarr;
+            </a>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="ratio ratio-16x9 bg-dark rounded-3 overflow-hidden mb-3">
+                    <video controls preload="metadata" poster="@Url.Content("~/images/poster-se101.jpg")" class="w-100 h-100" style="object-fit: cover;">
+                        <source src="~/videos/intro-se101.webm" type="video/webm" />
+                    </video>
+                </div>
+                <div class="small fw-bold text-primary text-uppercase mb-1">SE101 · 4 Tín chỉ</div>
+                <h6 class="fw-bold text-dark mb-2">Kiến trúc &amp; Thiết kế Phần mềm (SOLID)</h6>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                            data-bs-toggle="modal" data-bs-target="#syllabusSe101">
+                        Đề cương
+                    </button>
+                    <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                        Đăng ký học
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="ratio ratio-16x9 bg-dark rounded-3 overflow-hidden mb-3">
+                    <video controls preload="metadata" poster="@Url.Content("~/images/poster-se102.jpg")" class="w-100 h-100" style="object-fit: cover;">
+                        <source src="~/videos/intro-se102.webm" type="video/webm" />
+                    </video>
+                </div>
+                <div class="small fw-bold text-primary text-uppercase mb-1">SE102 · 3 Tín chỉ</div>
+                <h6 class="fw-bold text-dark mb-2">Lập trình Web với ASP.NET Core MVC</h6>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                            data-bs-toggle="modal" data-bs-target="#syllabusSe102">
+                        Đề cương
+                    </button>
+                    <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                        Đăng ký học
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="ratio ratio-16x9 bg-dark rounded-3 overflow-hidden mb-3">
+                    <video controls preload="metadata" poster="@Url.Content("~/images/poster-is201.jpg")" class="w-100 h-100" style="object-fit: cover;">
+                        <source src="~/videos/intro-is201.webm" type="video/webm" />
+                    </video>
+                </div>
+                <div class="small fw-bold text-primary text-uppercase mb-1">IS201 · 3 Tín chỉ</div>
+                <h6 class="fw-bold text-dark mb-2">Hệ quản trị Cơ sở dữ liệu PostgreSQL</h6>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                            data-bs-toggle="modal" data-bs-target="#syllabusIs201">
+                        Đề cương
+                    </button>
+                    <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                        Đăng ký học
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. Giới thiệu Chuyên sâu Các Môn học Ngành CNTT (Ảnh thực tế, không hiện danh sách SV ghi danh) -->
+    <section id="chuyen-de-cntt" class="pka-board-card">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Giới thiệu Chuyên sâu Ngành Công nghệ Thông tin (@Model.FeaturedCourses.Count)</span>
+            <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3">
+                Cổng Đăng ký Học phần &rarr;
+            </a>
+        </div>
+
+        <div class="d-flex flex-column gap-4">
+            @foreach (var course in Model.FeaturedCourses)
+            {
+                var realPhoto = course.CourseCode switch
+                {
+                    "SE101" => Url.Content("~/images/it-se101-real.jpg"),
+                    "SE102" => Url.Content("~/images/it-se102-real.jpg"),
+                    "IS201" => Url.Content("~/images/it-is201-real.jpg"),
+                    _ => Url.Content("~/images/it-se101-real.jpg")
+                };
+                var deepIntro = course.CourseCode switch
+                {
+                    "SE101" => "Môn học nền tảng của Kỹ sư Phần mềm, đi sâu vào tư duy thiết kế hướng đối tượng, 5 nguyên lý SOLID, Design Patterns (Strategy, Repository) và Dependency Injection.",
+                    "SE102" => "Trang bị kỹ năng xây dựng hệ thống Web doanh nghiệp trên ASP.NET Core MVC: kiến trúc phân tầng Controller - Service - Repository, xác thực JWT Bearer và phân quyền RBAC.",
+                    "IS201" => "Chuyên sâu thiết kế cơ sở dữ liệu quan hệ chuẩn 3NF, ràng buộc toàn vẹn dữ liệu, tối ưu hóa chỉ mục SQL trên PostgreSQL và kết nối dữ liệu bền vững trong ứng dụng .NET.",
+                    _ => course.Description ?? "Trang bị kiến thức nền tảng và kỹ năng thực hành dự án chuyên sâu ngành Công nghệ Thông tin."
+                };
+
+                <div class="row g-3 align-items-center pb-3 border-bottom">
+                    <div class="col-md-4 col-lg-3">
+                        <div class="ratio ratio-16x9 rounded-3 overflow-hidden border bg-dark">
+                            <img src="@realPhoto" alt="@course.Title" class="w-100 h-100" style="object-fit: cover;" />
+                        </div>
+                    </div>
+                    <div class="col-md-8 col-lg-9">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="tcm-course-code-tag">@course.CourseCode</span>
+                            <span class="small fw-bold text-primary text-uppercase">@course.Credits Tín chỉ</span>
+                            <span class="text-muted">&middot;</span>
+                            <span class="small text-muted">Giảng viên: <strong class="text-dark">@(course.Instructor != null ? $"{course.Instructor.AcademicTitle} {course.Instructor.FullName}" : "Đang phân công")</strong></span>
+                        </div>
+                        <h6 class="fw-bold text-dark mb-1">@course.Title</h6>
+                        <p class="small text-secondary mb-2">@deepIntro</p>
+                        <div class="d-flex gap-2">
+                            <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id"
+                               class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                                Xem chi tiết môn học
+                            </a>
+                            <a asp-controller="Enrollments" asp-action="Index"
+                               class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                                Đăng ký học phần
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+<!-- Modals Đề cương chi tiết cho 3 môn học -->
+<div class="modal fade" id="syllabusSe101" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">Đề cương Học phần SE101: Kiến trúc &amp; Thiết kế Phần mềm (4 Tín chỉ)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Giảng viên phụ trách:</strong> Tiến sĩ Nguyễn Văn Đông — Khoa Công nghệ Phần mềm</p>
+                <h6 class="fw-bold text-primary">Nội dung giảng dạy trọng tâm:</h6>
+                <ul>
+                    <li><strong>Chương 1:</strong> Tổng quan kiến trúc phần mềm &amp; các vấn đề của mã nguồn kết dính chặt (Tight Coupling).</li>
+                    <li><strong>Chương 2:</strong> Nguyên lý Đơn trách nhiệm (SRP) &amp; Đóng/Mở (OCP) với Strategy Pattern.</li>
+                    <li><strong>Chương 3:</strong> Nguyên lý Thay thế Liskov (LSP) &amp; Phân tách Giao diện (ISP) trong thiết kế Repository.</li>
+                    <li><strong>Chương 4:</strong> Đảo ngược Phụ thuộc (DIP) &amp; Container Dependency Injection thực chiến.</li>
+                </ul>
+                <p class="mb-0 small text-muted"><strong>Hình thức đánh giá:</strong> Đồ án kiến trúc (60%) + Thực hành Lab (20%) + Vấn đáp cuối kỳ (20%).</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                <a asp-controller="Enrollments" asp-action="Index" class="btn btn-primary btn-sm fw-semibold">Đăng ký môn SE101 ngay</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="syllabusSe102" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-dark">
+                <h5 class="modal-title fw-bold">Đề cương Học phần SE102: Lập trình Web với ASP.NET Core MVC (3 Tín chỉ)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Giảng viên phụ trách:</strong> Tiến sĩ Nguyễn Văn Đông — Khoa Công nghệ Phần mềm</p>
+                <h6 class="fw-bold text-primary">Nội dung giảng dạy trọng tâm:</h6>
+                <ul>
+                    <li><strong>Chương 1:</strong> Vòng đời HTTP Request, Middleware Pipeline và mô hình Model-View-Controller.</li>
+                    <li><strong>Chương 2:</strong> Xây dựng Razor Views, Tag Helpers, Model Binding và kiểm tra dữ liệu (Validation).</li>
+                    <li><strong>Chương 3:</strong> Xây dựng REST API &amp; bảo mật hệ thống với JSON Web Token (JWT Bearer).</li>
+                    <li><strong>Chương 4:</strong> Phân quyền theo vai trò (RBAC: Admin, Instructor, Student) &amp; triển khai thực tế.</li>
+                </ul>
+                <p class="mb-0 small text-muted"><strong>Hình thức đánh giá:</strong> Đồ án Web MVC (60%) + Bài tập tuần (20%) + Thi thực hành (20%).</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                <a asp-controller="Enrollments" asp-action="Index" class="btn btn-primary btn-sm fw-semibold">Đăng ký môn SE102 ngay</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="syllabusIs201" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold">Đề cương Học phần IS201: Hệ quản trị CSDL PostgreSQL (3 Tín chỉ)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Giảng viên phụ trách:</strong> PGS.TS Trần Thị Minh Châu — Khoa Hệ thống Thông tin</p>
+                <h6 class="fw-bold text-success">Nội dung giảng dạy trọng tâm:</h6>
+                <ul>
+                    <li><strong>Chương 1:</strong> Mô hình dữ liệu quan hệ, thiết kế ERD và chuẩn hóa lược đồ (1NF, 2NF, 3NF).</li>
+                    <li><strong>Chương 2:</strong> Ngôn ngữ truy vấn SQL nâng cao, Join, Subquery và hàm tổng hợp trong PostgreSQL.</li>
+                    <li><strong>Chương 3:</strong> Toàn vẹn tham chiếu (Cascade / SetNull), Index và tối ưu hóa kế hoạch thực thi.</li>
+                    <li><strong>Chương 4:</strong> Kết nối PostgreSQL với ứng dụng .NET thông qua Npgsql &amp; Entity Framework Core.</li>
+                </ul>
+                <p class="mb-0 small text-muted"><strong>Hình thức đánh giá:</strong> Thiết kế &amp; Tối ưu CSDL (50%) + Thực hành SQL (30%) + Kiểm tra lý thuyết (20%).</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                <a asp-controller="Enrollments" asp-action="Index" class="btn btn-success btn-sm fw-semibold">Đăng ký môn IS201 ngay</a>
+            </div>
+        </div>
+    </div>
+</div>

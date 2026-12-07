@@ -1,0 +1,56 @@
+@model StudentManagement.Models.Course
+@{
+    ViewData["Title"] = "Tạo Khóa học mới";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-warning text-dark fw-bold">Tạo Khóa học mới &amp; Phân công Giảng viên</div>
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="CourseCode" class="form-label fw-semibold"></label>
+                            <input asp-for="CourseCode" class="form-control" placeholder="VD: SE103" />
+                            <span asp-validation-for="CourseCode" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-5">
+                            <label asp-for="Title" class="form-label fw-semibold"></label>
+                            <input asp-for="Title" class="form-control" placeholder="Nhập tên khóa học..." />
+                            <span asp-validation-for="Title" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Credits" class="form-label fw-semibold"></label>
+                            <input asp-for="Credits" class="form-control" type="number" min="1" max="10" />
+                            <span asp-validation-for="Credits" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-12">
+                            <label asp-for="InstructorId" class="form-label fw-semibold"></label>
+                            <select asp-for="InstructorId" asp-items="ViewBag.InstructorId" class="form-select">
+                                <option value="">-- Chưa phân công giảng viên --</option>
+                            </select>
+                            <span asp-validation-for="InstructorId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-12">
+                            <label asp-for="Description" class="form-label fw-semibold"></label>
+                            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+                        <button type="submit" class="btn btn-warning fw-semibold">Tạo Khóa học</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

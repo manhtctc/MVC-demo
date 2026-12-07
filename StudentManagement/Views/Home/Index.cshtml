@@ -1,0 +1,740 @@
+@model StudentManagement.Models.DashboardViewModel
+@using System.Globalization
+@{
+    bool isAdmin = User.IsInRole("Admin");
+    bool isInstructor = User.IsInRole("Instructor") && !isAdmin;
+    ViewData["Title"] = isAdmin ? "Tổng quan Quản trị Hệ thống" : "Tổng quan Giảng viên";
+    string FormatVnd(decimal amount) => string.Format(new CultureInfo("vi-VN"), "{0:N0} đ", amount);
+    string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    int assignedCourseCount = Model.CourseProgressList.Count(c => c.IsAssignedToCurrentInstructor);
+    var chartCourses = isInstructor && assignedCourseCount > 0
+        ? Model.CourseProgressList.Where(c => c.IsAssignedToCurrentInstructor).ToList()
+        : Model.CourseProgressList.ToList();
+
+    double donutRadius = 42;
+    double donutCirc = 2 * Math.PI * donutRadius;
+
+    int gradeTotalCount = Model.GradeDistribution.Sum(x => x.Count);
+    int serviceTotalCount = Model.ServiceStatusDistribution.Sum(x => x.Count);
+    int serviceClosePercent = Model.TotalServicesCount > 0
+        ? (int)Math.Round(Model.ClosedServicesCount * 100.0 / Model.TotalServicesCount)
+        : 100;
+}
+
+<!-- Hero Banner -->
+<div class="hero-banner mb-3">
+    <svg class="hero-wave-bg" viewBox="0 0 900 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,110 C180,45 340,150 560,75 C720,20 820,60 900,30 L900,140 L0,140 Z" fill="rgba(255,255,255,0.45)" />
+        <path d="M0,125 C220,80 420,145 680,95 C790,72 860,88 900,75 L900,140 L0,140 Z" fill="rgba(191,219,254,0.35)" />
+    </svg>
+    <div class="hero-text-col">
+        <h2 class="fw-bold text-dark mb-1" style="font-size: 1.72rem; letter-spacing: -0.015em;">
+            @(isAdmin ? "Trung tâm Điều hành Đào tạo TCM.EDU" : $"Xin chào, {Model.CurrentInstructorName}")
+        </h2>
+        <p class="text-secondary mb-0">
+            @(isAdmin
+                ? $"Báo cáo tổng quan cơ cấu đào tạo, kết quả học tập, tài chính & dịch vụ trực tuyến · {Model.CurrentSemester}"
+                : $"Báo cáo cơ cấu kết quả lớp phụ trách, tiến độ chấm điểm & xử lý đơn sinh viên · {Model.CurrentSemester}")
+        </p>
+        @if (isInstructor)
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a asp-controller="Courses" asp-action="Attendance" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold shadow-sm">
+                    ✓ Điểm danh sinh viên ngay
+                </a>
+                <a asp-controller="Courses" asp-action="TeachingSchedule" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold bg-white">
+                    📅 Lịch giảng dạy tuần
+                </a>
+            </div>
+        }
+    </div>
+    <div class="hero-illus-col d-none d-md-block">
+        <img src="~/images/hero-illustration.png" asp-append-version="true" alt="Education Hero" class="hero-illus-img" />
+    </div>
+</div>
+
+@if (!Model.DatabaseConnected)
+{
+    <div class="alert alert-warning shadow-sm mb-3">
+        <strong>Lưu ý kết nối dữ liệu:</strong> @Model.DatabaseError
+    </div>
+}
+
+<!-- 4 Thẻ thống kê nhanh -->
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <svg class="stat-card-wave" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
+                <path d="M25,90 C55,55 85,78 140,25 L140,90 Z" fill="#dbeafe" opacity="0.65" />
+                <path d="M55,90 C85,68 110,80 140,48 L140,90 Z" fill="#bfdbfe" opacity="0.55" />
+            </svg>
+            <div class="stat-icon-circle stat-icon-blue">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                </svg>
+            </div>
+            <div style="z-index: 1;">
+                <div class="text-dark fw-bold small text-uppercase">Sinh viên</div>
+                <div class="fs-2 fw-bold text-primary lh-1 my-1">@Model.TotalStudents</div>
+                <a asp-controller="Students" asp-action="Index" class="stat-pill-btn stat-pill-blue">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                    <span>@(isAdmin ? "Quản lý sinh viên" : "Xem sinh viên")</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <svg class="stat-card-wave" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
+                <path d="M25,90 C55,55 85,78 140,25 L140,90 Z" fill="#d1fae5" opacity="0.7" />
+                <path d="M55,90 C85,68 110,80 140,48 L140,90 Z" fill="#a7f3d0" opacity="0.55" />
+            </svg>
+            <div class="stat-icon-circle stat-icon-green">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="7.5" cy="7" r="2.3" />
+                    <path d="M7.5 10.5c-2.2 0-4 1.2-4 2.8V19h2.2v-3.5h1v3.5h2v-5.5h3.5v-1.8H8.6c-.35-.13-.72-.2-1.1-.2z" />
+                    <path d="M11 6h9c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5h-6.5v-1.8H19V7.8h-8V6z" />
+                </svg>
+            </div>
+            <div style="z-index: 1;">
+                <div class="text-dark fw-bold small text-uppercase">Giảng viên</div>
+                <div class="fs-2 fw-bold text-success lh-1 my-1">@Model.TotalInstructors</div>
+                @if (isAdmin)
+                {
+                    <a asp-controller="Instructors" asp-action="Index" class="stat-pill-btn stat-pill-green">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        <span>Quản lý giảng viên</span>
+                    </a>
+                }
+                else
+                {
+                    <span class="stat-pill-btn stat-pill-green">Đội ngũ giảng dạy</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <svg class="stat-card-wave" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
+                <path d="M25,90 C55,55 85,78 140,25 L140,90 Z" fill="#fef3c7" opacity="0.8" />
+                <path d="M55,90 C85,68 110,80 140,48 L140,90 Z" fill="#fde68a" opacity="0.6" />
+            </svg>
+            <div class="stat-icon-circle stat-icon-amber">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm0 13.09L4.74 12.1 4 12.5V17l8 4 8-4v-4.5l-.74-.4L12 16.09z"/>
+                </svg>
+            </div>
+            <div style="z-index: 1;">
+                <div class="text-dark fw-bold small text-uppercase">Khóa học</div>
+                <div class="fs-2 fw-bold lh-1 my-1" style="color: #ea580c;">@Model.TotalCourses</div>
+                <a asp-controller="Courses" asp-action="Index" class="stat-pill-btn stat-pill-amber">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                    <span>@(isAdmin ? "Khóa học & Phân công" : "Chấm điểm khóa học")</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <svg class="stat-card-wave" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
+                <path d="M25,90 C55,55 85,78 140,25 L140,90 Z" fill="#ffe4e6" opacity="0.8" />
+                <path d="M55,90 C85,68 110,80 140,48 L140,90 Z" fill="#fecdd3" opacity="0.6" />
+            </svg>
+            <div class="stat-icon-circle stat-icon-rose">
+                <svg width="27" height="27" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm-2.3 10.35L12 11.72l-2.7 1.63.72-3.07-2.38-2.06 3.14-.27L12 5.05l1.22 2.9 3.14.27-2.38 2.06.72 3.07z"/>
+                </svg>
+            </div>
+            <div style="z-index: 1;">
+                <div class="text-dark fw-bold small text-uppercase">Lượt đăng ký học</div>
+                <div class="fs-2 fw-bold text-danger lh-1 my-1">@Model.TotalEnrollments</div>
+                @if (isAdmin)
+                {
+                    <a asp-controller="Enrollments" asp-action="Approvals" class="stat-pill-btn stat-pill-rose">
+                        <span>Duyệt ghi danh (@Model.PendingEnrollmentsCount)</span>
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Courses" asp-action="Index" class="stat-pill-btn stat-pill-rose">
+                        <span>@Model.InstructorUngradedCount chưa chấm điểm</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 1 TRANG LIỀN MẠCH (KHÔNG TAB, CÓ SƠ ĐỒ CƠ CẤU TRỰC QUAN) ==================== -->
+<div class="adm-workspace">
+
+    <!-- Tầng 1: Thanh Lối tắt nghiệp vụ (4 ô cân đối) -->
+    <div class="adm-quick-strip adm-quick-4">
+        @if (isAdmin)
+        {
+            <a asp-controller="Enrollments" asp-action="Approvals" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #fef2f2; color: #dc2626;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Duyệt đăng ký học phần</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.PendingEnrollmentsCount yêu cầu chờ duyệt</span>
+                </span>
+                @if (Model.PendingEnrollmentsCount > 0)
+                {
+                    <span class="badge bg-danger rounded-pill">@Model.PendingEnrollmentsCount</span>
+                }
+            </a>
+
+            <a asp-controller="OnlineServices" asp-action="Manage" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #eff6ff; color: #1d4ed8;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm1 15v-2h-4v-2h4v-2l3 3-3 3zm-2-8V3.5L18.5 9H13z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Dịch vụ trực tuyến</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.PendingOnlineServicesCount chờ duyệt · @Model.WaitingPaymentServicesCount chờ phí</span>
+                </span>
+                @if (Model.PendingOnlineServicesCount > 0)
+                {
+                    <span class="badge bg-warning text-dark rounded-pill">@Model.PendingOnlineServicesCount</span>
+                }
+            </a>
+
+            <a asp-controller="Tuition" asp-action="Index" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #ecfdf5; color: #059669;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Học phí &amp; In biên lai</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">Đã thu @Model.TuitionCollectionPercent% (@FormatVnd(Model.TuitionCollected))</span>
+                </span>
+            </a>
+
+            <a asp-controller="Users" asp-action="Index" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #f5f3ff; color: #7c3aed;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Tài khoản &amp; Phân quyền</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">Quản trị Admin, Giảng viên, SV</span>
+                </span>
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Courses" asp-action="Index" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #eff6ff; color: #1d4ed8;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Môn phụ trách &amp; Chấm điểm</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.InstructorCourseCount môn · @Model.InstructorUngradedCount lượt chờ chấm</span>
+                </span>
+            </a>
+
+            <a asp-controller="Courses" asp-action="TeachingSchedule" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #f0f9ff; color: #0284c7;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Lịch giảng dạy tuần</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.InstructorSchedule.Count ca/tuần · Mở thời khóa biểu</span>
+                </span>
+            </a>
+
+            <a asp-controller="AttendanceRecovery" asp-action="Index" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #fffbeb; color: #d97706;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Khôi phục điểm danh</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.PendingOnlineServicesCount đơn lớp dạy chờ GV xác nhận</span>
+                </span>
+                @if (Model.PendingOnlineServicesCount > 0)
+                {
+                    <span class="badge bg-warning text-dark rounded-pill">@Model.PendingOnlineServicesCount</span>
+                }
+            </a>
+
+            <a asp-controller="Students" asp-action="Index" class="adm-quick-cell">
+                <span class="adm-action-icon" style="background: #ecfdf5; color: #059669;">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                </span>
+                <span class="min-w-0 flex-grow-1">
+                    <span class="d-block fw-bold text-dark small">Hồ sơ &amp; Bảng điểm SV</span>
+                    <span class="d-block text-muted text-truncate" style="font-size: 0.76rem;">@Model.InstructorStudentCount sinh viên thuộc lớp dạy</span>
+                </span>
+            </a>
+        }
+    </div>
+
+    <!-- Tầng 2: SƠ ĐỒ CƠ CẤU & BIỂU ĐỒ PHÂN TÍCH TRỰC QUAN (3 biểu đồ đồng chiều cao) -->
+    <div class="adm-charts-grid">
+        <!-- BIỂU ĐỒ 1: Sơ đồ Cơ cấu Học lực (SVG Donut Chart) -->
+        <div class="adm-chart-box">
+            <div class="adm-chart-head">
+                <div>
+                    <div class="adm-chart-title">
+                        @(isAdmin ? "Cơ cấu Học lực Toàn trường" : "Cơ cấu Học lực Lớp phụ trách")
+                    </div>
+                    <div class="adm-chart-sub">Phân bố điểm hệ 10 &amp; tỷ lệ đạt môn (&ge; 5.0)</div>
+                </div>
+                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">
+                    Đạt @Model.OverallPassRatePercent%
+                </span>
+            </div>
+
+            <div class="adm-donut-layout">
+                <div class="adm-donut-wrap">
+                    <svg class="adm-donut-svg" viewBox="0 0 110 110" aria-label="Biểu đồ cơ cấu học lực">
+                        <circle cx="55" cy="55" r="@F(donutRadius)" fill="none" stroke="#eef2f7" stroke-width="14" />
+                        @{
+                            double gradeOffset = 0;
+                            if (gradeTotalCount > 0)
+                            {
+                                foreach (var seg in Model.GradeDistribution.Where(s => s.Count > 0))
+                                {
+                                    double segLen = (seg.Count / (double)gradeTotalCount) * donutCirc;
+                                    <circle cx="55" cy="55" r="@F(donutRadius)" fill="none"
+                                            stroke="@seg.Color" stroke-width="14"
+                                            stroke-dasharray="@F(segLen) @F(donutCirc - segLen)"
+                                            stroke-dashoffset="@F(-gradeOffset)"
+                                            transform="rotate(-90 55 55)">
+                                        <title>@seg.Label: @seg.Count (@seg.Percent%)</title>
+                                    </circle>
+                                    gradeOffset += segLen;
+                                }
+                            }
+                        }
+                    </svg>
+                    <div class="adm-donut-center">
+                        <div class="adm-donut-val">@(Model.OverallAverageGrade.HasValue ? Model.OverallAverageGrade.Value.ToString("0.0") : "—")</div>
+                        <div class="adm-donut-lbl">Điểm TB</div>
+                    </div>
+                </div>
+
+                <div class="adm-legend-list">
+                    @foreach (var seg in Model.GradeDistribution)
+                    {
+                        <div class="adm-legend-row">
+                            <span class="adm-legend-dot" style="background: @seg.Color;"></span>
+                            <span class="adm-legend-name">@seg.Label</span>
+                            <span class="adm-legend-num">@seg.Count <small class="text-muted">(@seg.Percent%)</small></span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- BIỂU ĐỒ 2: Admin = Cơ cấu Sinh viên theo Ngành | Giảng viên = Biểu đồ Điểm TB & Tiến độ theo Học phần -->
+        <div class="adm-chart-box">
+            @if (isAdmin)
+            {
+                <div class="adm-chart-head">
+                    <div>
+                        <div class="adm-chart-title">Cơ cấu Sinh viên theo Ngành</div>
+                        <div class="adm-chart-sub">Tỷ trọng phân bổ @Model.TotalStudents sinh viên đang theo học</div>
+                    </div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2">@Model.MajorDistribution.Count ngành</span>
+                </div>
+
+                <!-- Thanh cơ cấu tỷ trọng 100% -->
+                <div class="adm-stacked-bar mb-3" role="img" aria-label="Biểu đồ tỷ trọng ngành học">
+                    @foreach (var m in Model.MajorDistribution.Where(x => x.Count > 0))
+                    {
+                        <div class="adm-stacked-seg" style="width: @F(m.Percent)%; background: @m.Color;"
+                             title="@m.Label: @m.Count SV (@m.Percent%)"></div>
+                    }
+                </div>
+
+                <div class="adm-hbar-list">
+                    @foreach (var m in Model.MajorDistribution)
+                    {
+                        <div class="adm-hbar-item">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.77rem;">
+                                <span class="fw-semibold text-dark text-truncate pe-2">
+                                    <span class="adm-legend-dot me-1" style="background: @m.Color;"></span>@m.Label
+                                </span>
+                                <span class="text-nowrap fw-bold text-secondary">@m.Count SV <small class="fw-normal text-muted">(@m.Percent%)</small></span>
+                            </div>
+                            <div class="progress" style="height: 6px; background: #eef2f7;">
+                                <div class="progress-bar" style="width: @F(m.Percent)%; background: @m.Color;"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="adm-chart-head">
+                    <div>
+                        <div class="adm-chart-title">So sánh Điểm TB theo Học phần</div>
+                        <div class="adm-chart-sub">Thang điểm hệ 10 &amp; tiến độ chấm điểm từng lớp dạy</div>
+                    </div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2">@chartCourses.Count môn</span>
+                </div>
+
+                <div class="adm-hbar-list">
+                    @foreach (var c in chartCourses)
+                    {
+                        double scorePct = c.AverageGrade.HasValue ? Math.Min(100, (double)c.AverageGrade.Value * 10.0) : 0;
+                        string scoreColor = !c.AverageGrade.HasValue ? "#cbd5e1"
+                            : (c.AverageGrade.Value >= 8.0m ? "#10b981" : (c.AverageGrade.Value >= 6.5m ? "#2563eb" : "#f59e0b"));
+                        <div class="adm-hbar-item">
+                            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.78rem;">
+                                <span class="fw-bold text-dark text-truncate pe-2">
+                                    <span class="text-primary">@c.CourseCode</span> · @c.CourseTitle
+                                </span>
+                                <span class="fw-bold text-nowrap" style="color: @scoreColor;">
+                                    @(c.AverageGrade.HasValue ? $"{c.AverageGrade.Value:0.00}/10" : "Chưa chấm")
+                                </span>
+                            </div>
+                            <div class="progress mb-1" style="height: 8px; background: #eef2f7;">
+                                <div class="progress-bar" style="width: @F(scorePct)%; background: @scoreColor;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between text-muted" style="font-size: 0.71rem;">
+                                <span>Sĩ số: <strong>@c.ApprovedStudents SV</strong></span>
+                                <span>Tiến độ chấm: <strong>@c.GradedStudents/@c.ApprovedStudents (@c.GradingPercent%)</strong></span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- BIỂU ĐỒ 3: Admin = Cơ cấu Tài chính Học phí (Donut) | Giảng viên = Cơ cấu Xử lý Dịch vụ Trực tuyến (Donut) -->
+        <div class="adm-chart-box border-end-0">
+            @if (isAdmin)
+            {
+                double paidLen = (Model.TuitionCollectionPercent / 100.0) * donutCirc;
+                <div class="adm-chart-head">
+                    <div>
+                        <div class="adm-chart-title">Cơ cấu Thu Học phí</div>
+                        <div class="adm-chart-sub">Tình hình thực thu học kỳ @Model.CurrentSemester</div>
+                    </div>
+                    <a asp-controller="Tuition" asp-action="Index" class="small fw-semibold text-primary text-decoration-none">
+                        Chi tiết &rarr;
+                    </a>
+                </div>
+
+                <div class="adm-donut-layout">
+                    <div class="adm-donut-wrap">
+                        <svg class="adm-donut-svg" viewBox="0 0 110 110" aria-label="Biểu đồ cơ cấu học phí">
+                            <circle cx="55" cy="55" r="@F(donutRadius)" fill="none" stroke="#fee2e2" stroke-width="14" />
+                            @if (Model.TuitionCollectionPercent > 0)
+                            {
+                                <circle cx="55" cy="55" r="@F(donutRadius)" fill="none"
+                                        stroke="#10b981" stroke-width="14"
+                                        stroke-dasharray="@F(paidLen) @F(donutCirc - paidLen)"
+                                        stroke-linecap="round"
+                                        transform="rotate(-90 55 55)" />
+                            }
+                        </svg>
+                        <div class="adm-donut-center">
+                            <div class="adm-donut-val text-success">@Model.TuitionCollectionPercent%</div>
+                            <div class="adm-donut-lbl">Đã thu</div>
+                        </div>
+                    </div>
+
+                    <div class="adm-legend-list">
+                        <div class="adm-legend-row">
+                            <span class="adm-legend-dot" style="background: #10b981;"></span>
+                            <span class="adm-legend-name">Đã thu</span>
+                            <span class="adm-legend-num text-success">@FormatVnd(Model.TuitionCollected)</span>
+                        </div>
+                        <div class="adm-legend-row">
+                            <span class="adm-legend-dot" style="background: #fca5a5;"></span>
+                            <span class="adm-legend-name">Công nợ</span>
+                            <span class="adm-legend-num text-danger">@FormatVnd(Model.TuitionOutstanding)</span>
+                        </div>
+                        @if (Model.RecentPayments.Count > 0)
+                        {
+                            var latestPay = Model.RecentPayments[0];
+                            <div class="pt-2 mt-1 border-top d-flex justify-content-between align-items-center gap-2">
+                                <span class="text-muted text-truncate" style="font-size: 0.72rem;" title="@latestPay.StudentCode · @latestPay.StudentName">
+                                    Mới nhất: <strong class="text-dark">@latestPay.StudentCode</strong>
+                                </span>
+                                <a asp-controller="Tuition" asp-action="Receipt" asp-route-id="@latestPay.PaymentId" target="_blank"
+                                   class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 text-nowrap" style="font-size: 0.72rem;">
+                                    🖨️ In biên lai
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="adm-chart-head">
+                    <div>
+                        <div class="adm-chart-title">Cơ cấu Đơn Khôi phục Điểm danh</div>
+                        <div class="adm-chart-sub">Thuộc các học phần phụ trách · Luồng GV &rarr; Admin</div>
+                    </div>
+                    <a asp-controller="AttendanceRecovery" asp-action="Index" class="small fw-semibold text-primary text-decoration-none">
+                        Xác nhận &rarr;
+                    </a>
+                </div>
+
+                <div class="adm-donut-layout">
+                    <div class="adm-donut-wrap">
+                        <svg class="adm-donut-svg" viewBox="0 0 110 110" aria-label="Biểu đồ cơ cấu dịch vụ trực tuyến">
+                            <circle cx="55" cy="55" r="@F(donutRadius)" fill="none" stroke="#eef2f7" stroke-width="14" />
+                            @{
+                                double svcOffset = 0;
+                                if (serviceTotalCount > 0)
+                                {
+                                    foreach (var seg in Model.ServiceStatusDistribution.Where(s => s.Count > 0))
+                                    {
+                                        double segLen = (seg.Count / (double)serviceTotalCount) * donutCirc;
+                                        <circle cx="55" cy="55" r="@F(donutRadius)" fill="none"
+                                                stroke="@seg.Color" stroke-width="14"
+                                                stroke-dasharray="@F(segLen) @F(donutCirc - segLen)"
+                                                stroke-dashoffset="@F(-svcOffset)"
+                                                transform="rotate(-90 55 55)">
+                                            <title>@seg.Label: @seg.Count (@seg.Percent%)</title>
+                                        </circle>
+                                        svcOffset += segLen;
+                                    }
+                                }
+                            }
+                        </svg>
+                        <div class="adm-donut-center">
+                            <div class="adm-donut-val text-primary">@serviceClosePercent%</div>
+                            <div class="adm-donut-lbl">Hoàn tất</div>
+                        </div>
+                    </div>
+
+                    <div class="adm-legend-list">
+                        @foreach (var seg in Model.ServiceStatusDistribution)
+                        {
+                            <div class="adm-legend-row">
+                                <span class="adm-legend-dot" style="background: @seg.Color;"></span>
+                                <span class="adm-legend-name">@seg.Label</span>
+                                <span class="adm-legend-num">@seg.Count <small class="text-muted">(@seg.Percent%)</small></span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Tầng 3: Bảng Tiến độ Học phần & Nhập điểm (Hiển thị trực tiếp — không cần bấm Tab) -->
+    <div class="adm-band">
+        <div class="adm-band-header flex-wrap gap-2">
+            <div>
+                <div class="adm-band-title">
+                    @(isAdmin ? "Tiến độ Lớp học phần & Nhập điểm toàn trường" : "Học phần phụ trách & Tiến độ chấm điểm")
+                </div>
+                <div class="text-muted" style="font-size: 0.78rem;">Cập nhật trực tiếp từ danh sách ghi danh đã duyệt</div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (isInstructor && assignedCourseCount > 0)
+                {
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-primary active js-course-scope" data-scope="mine">
+                            Môn phụ trách (@assignedCourseCount)
+                        </button>
+                        <button type="button" class="btn btn-outline-primary js-course-scope" data-scope="all">
+                            Tất cả (@Model.CourseProgressList.Count)
+                        </button>
+                    </div>
+                }
+                <a asp-controller="Courses" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    @(isAdmin ? "Quản lý học phần" : "Danh sách chấm điểm") &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small adm-table" id="admCoursesTable">
+                <thead>
+                    <tr>
+                        <th class="ps-4" style="width: 155px;">Mã HP</th>
+                        <th>Tên học phần &amp; Giảng viên</th>
+                        <th class="text-center" style="width: 85px;">Sĩ số</th>
+                        <th style="min-width: 210px;">Tiến độ chấm điểm</th>
+                        <th class="text-center" style="width: 95px;">Điểm TB</th>
+                        <th class="text-end pe-4" style="width: 225px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.CourseProgressList)
+                    {
+                        var barCss = item.GradingPercent >= 100 ? "bg-success" : (item.GradingPercent >= 50 ? "bg-primary" : "bg-warning");
+                        bool hideInitially = isInstructor && assignedCourseCount > 0 && !item.IsAssignedToCurrentInstructor;
+                        <tr data-assigned="@(item.IsAssignedToCurrentInstructor ? "true" : "false")"
+                            style="@(hideInitially ? "display:none;" : "")">
+                            <td class="ps-4 fw-bold text-primary text-nowrap">
+                                @item.CourseCode
+                                @if (isInstructor && item.IsAssignedToCurrentInstructor)
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill ms-1" style="font-size: 0.68rem;">Phụ trách</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="fw-semibold text-dark">@item.CourseTitle</span>
+                                <span class="text-muted ms-2" style="font-size: 0.76rem;">@item.InstructorName &middot; @item.Credits TC</span>
+                            </td>
+                            <td class="text-center fw-bold">@item.ApprovedStudents</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 7px;">
+                                        <div class="progress-bar @barCss" style="width: @item.GradingPercent%"></div>
+                                    </div>
+                                    <span class="text-muted text-nowrap fw-medium" style="font-size: 0.75rem; min-width: 84px;">@item.GradedStudents/@item.ApprovedStudents (@item.GradingPercent%)</span>
+                                </div>
+                            </td>
+                            <td class="text-center fw-bold @(item.AverageGrade.HasValue ? "text-primary" : "text-muted")">
+                                @(item.AverageGrade.HasValue ? item.AverageGrade.Value.ToString("0.00") : "—")
+                            </td>
+                            <td class="text-end pe-4 text-nowrap">
+                                @if (isAdmin || item.IsAssignedToCurrentInstructor)
+                                {
+                                    <a asp-controller="Courses" asp-action="Attendance" asp-route-courseId="@item.CourseId"
+                                       class="btn btn-sm btn-success rounded-pill px-3 py-0 fw-semibold me-1">
+                                        ✓ Điểm danh
+                                    </a>
+                                }
+                                <a asp-controller="Courses" asp-action="Details" asp-route-id="@item.CourseId"
+                                   class="btn btn-sm @(item.IsAssignedToCurrentInstructor || isAdmin ? "btn-outline-primary" : "btn-outline-secondary") rounded-pill px-3 py-0 fw-semibold">
+                                    @(isAdmin ? "Chi tiết" : (item.IsAssignedToCurrentInstructor ? "Chấm điểm" : "Xem lớp"))
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tầng 4: Danh bạ Đào tạo TCM.EDU (Hiển thị trực tiếp ở cuối trang) -->
+    <div class="adm-band border-bottom-0">
+        <div class="adm-band-header flex-wrap gap-2">
+            <div>
+                <div class="adm-band-title">Danh bạ Đào tạo TCM.EDU</div>
+                <div class="text-muted" style="font-size: 0.78rem;">Tra cứu nhanh Giảng viên, Sinh viên và mở trực tiếp Bảng điểm học tập</div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary active js-dir-filter" data-role="all">Tất cả (@Model.DirectoryPeople.Count)</button>
+                    <button type="button" class="btn btn-outline-primary js-dir-filter" data-role="instructor">Giảng viên (@Model.TotalInstructors)</button>
+                    <button type="button" class="btn btn-outline-primary js-dir-filter" data-role="student">Sinh viên (@Model.TotalStudents)</button>
+                </div>
+                <input type="search" id="dirSearchInput" class="form-control form-control-sm rounded-pill px-3"
+                       style="width: 225px;" placeholder="Tìm tên, mã hoặc email..." />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small adm-table" id="admDirectoryTable">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Họ và tên</th>
+                        <th>Vai trò / Đơn vị</th>
+                        <th>Email liên hệ</th>
+                        <th class="text-end pe-4">Truy cập nhanh</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var person in Model.DirectoryPeople)
+                    {
+                        bool isInst = person is StudentManagement.Models.Instructor;
+                        string roleKey = isInst ? "instructor" : "student";
+                        string searchData = $"{person.FullName} {person.Email} {person.GetRoleDescription()}".ToLowerInvariant();
+                        string initials = string.Join("", person.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+
+                        <tr data-role="@roleKey" data-search="@searchData">
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="adm-avatar-dot @(isInst ? "adm-avatar-inst" : "adm-avatar-stu")">@initials</span>
+                                    <span class="fw-semibold text-dark">@person.FullName</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge @(isInst ? "bg-success bg-opacity-10 text-success" : "bg-primary bg-opacity-10 text-primary") rounded-pill px-3 py-1">
+                                    @person.GetRoleDescription()
+                                </span>
+                            </td>
+                            <td class="text-muted">@person.Email</td>
+                            <td class="text-end pe-4 text-nowrap">
+                                @if (person is StudentManagement.Models.Student st)
+                                {
+                                    <a asp-controller="Students" asp-action="Details" asp-route-id="@st.Id"
+                                       class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fw-semibold">
+                                        Xem bảng điểm
+                                    </a>
+                                }
+                                else if (person is StudentManagement.Models.Instructor ins && isAdmin)
+                                {
+                                    <a asp-controller="Instructors" asp-action="Details" asp-route-id="@ins.Id"
+                                       class="btn btn-sm btn-outline-success rounded-pill px-3 py-0 fw-semibold">
+                                        Hồ sơ GV
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Giảng viên</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // 1. Lọc Môn phụ trách / Tất cả học phần cho Giảng viên
+            var scopeBtns = document.querySelectorAll('.js-course-scope');
+            var courseRows = document.querySelectorAll('#admCoursesTable tbody tr');
+            scopeBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    scopeBtns.forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    var scope = btn.getAttribute('data-scope');
+                    courseRows.forEach(function (r) {
+                        var isMine = r.getAttribute('data-assigned') === 'true';
+                        r.style.display = (scope === 'all' || isMine) ? '' : 'none';
+                    });
+                });
+            });
+
+            // 2. Lọc & Tìm kiếm Danh bạ Đào tạo
+            var currentRole = 'all';
+            var searchInput = document.getElementById('dirSearchInput');
+            var filterBtns = document.querySelectorAll('.js-dir-filter');
+            var rows = document.querySelectorAll('#admDirectoryTable tbody tr');
+
+            function applyFilter() {
+                var q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+                rows.forEach(function (r) {
+                    var roleOk = (currentRole === 'all' || r.getAttribute('data-role') === currentRole);
+                    var textOk = (!q || (r.getAttribute('data-search') || '').indexOf(q) !== -1);
+                    r.style.display = (roleOk && textOk) ? '' : 'none';
+                });
+            }
+
+            filterBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    filterBtns.forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    currentRole = btn.getAttribute('data-role') || 'all';
+                    applyFilter();
+                });
+            });
+
+            if (searchInput) {
+                searchInput.addEventListener('input', applyFilter);
+            }
+        })();
+    </script>
+}

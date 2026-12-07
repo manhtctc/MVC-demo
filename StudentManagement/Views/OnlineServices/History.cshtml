@@ -1,0 +1,314 @@
+@model StudentManagement.Models.OnlineServiceHistoryViewModel
+@{
+    ViewData["Title"] = "Dịch vụ đã đăng ký";
+    string FormatVnd(decimal amount) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "{0:N0} đ", amount);
+}
+
+<div class="os-page">
+    <!-- Breadcrumb y hệt mẫu -->
+    <div class="os-breadcrumb d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Home</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">TCM.EDU Academic Portal</span>
+        </div>
+        <a asp-controller="OnlineServices" asp-action="Index" class="os-top-link">
+            + Đăng ký dịch vụ mới
+        </a>
+    </div>
+
+    <!-- Tiêu đề chính giữa y hệt mẫu -->
+    <h1 class="os-title">DỊCH VỤ ĐÃ ĐĂNG KÝ</h1>
+
+    <!-- Dòng thông báo màu đỏ y hệt mẫu (gắn link trực tiếp sang trang Học phí / Debtlist) -->
+    <div class="os-debt-alert">
+        Sinh viên vui lòng truy cập
+        <a asp-controller="Tuition" asp-action="Index" class="text-danger text-decoration-underline fw-bold">Debtlist (Học phí)</a>
+        để kiểm tra và thanh toán các công nợ dịch vụ trực tuyến ở trạng thái (Chờ thanh toán)
+        @if (Model.WaitingPaymentCount > 0)
+        {
+            <span class="badge bg-danger ms-1">@Model.WaitingPaymentCount đơn chờ thanh toán</span>
+        }
+    </div>
+
+    <!-- Bảng 8 cột y hệt Ảnh 4 -->
+    <div class="os-table-wrap">
+        <table class="os-table os-history-table">
+            <thead>
+                <tr>
+                    <th style="width: 96px;">MÃ ĐƠN</th>
+                    <th style="width: 17%;">LOẠI DỊCH VỤ</th>
+                    <th style="width: 12%;">THỜI GIAN ĐĂNG KÝ</th>
+                    <th style="width: 12%;">THỜI GIAN HOÀN THÀNH</th>
+                    <th style="width: 15%;">TRẠNG THÁI VÀ THÔNG TIN</th>
+                    <th style="width: 17%;">THÔNG BÁO</th>
+                    <th style="width: 12%;">HÀNH ĐỘNG</th>
+                    <th style="width: 120px;">ĐÁNH GIÁ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Requests.Count == 0)
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            Bạn chưa đăng ký dịch vụ trực tuyến nào.
+                            <a asp-action="Index" class="fw-semibold ms-1">Đăng ký ngay &rarr;</a>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var req in Model.Requests)
+                    {
+                        bool isClosed = req.Status == OnlineServiceStatus.Closed;
+                        bool isWaitingPay = req.Status == OnlineServiceStatus.WaitingPayment;
+                        bool isInstructorConfirmed = req.Status == OnlineServiceStatus.InstructorConfirmed;
+                        bool isProcessing = req.Status == OnlineServiceStatus.Processing;
+                        bool isRejected = req.Status == OnlineServiceStatus.Rejected;
+                        bool isCancelled = req.Status == OnlineServiceStatus.Cancelled;
+                        bool isAttendanceRec = req.ServiceCode.Equals("ATTENDANCE_RECOVERY", StringComparison.OrdinalIgnoreCase);
+
+                        string rowClass = isClosed ? "os-row-closed" : (isRejected ? "os-row-rejected" : (isWaitingPay ? "os-row-unpaid" : ""));
+                        Model.CourseLookup.TryGetValue(req.CourseId ?? 0, out var courseObj);
+
+                        <tr class="@rowClass">
+                            <td class="text-center fw-bold">@req.OrderCode</td>
+                            <td class="text-center">
+                                <div class="fw-semibold">@req.ServiceName</div>
+                                @if (courseObj != null)
+                                {
+                                    <div class="small text-muted mt-1">@courseObj.CourseCode@(req.SessionDate.HasValue ? $" ({req.SessionDate.Value:dd/MM} · Slot {req.SlotIndex})" : "")</div>
+                                }
+                                @if (req.Fee > 0)
+                                {
+                                    <div class="small fw-semibold @(req.IsPaid ? "text-success" : "text-danger")">
+                                        Phí: @FormatVnd(req.Fee) @(req.IsPaid ? "(Đã đóng)" : "(Chưa đóng)")
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-center os-time-cell">
+                                <div>@req.CreatedAt.ToString("yyyy-MM-dd")</div>
+                                <div>@req.CreatedAt.ToString("HH:mm:ss")</div>
+                            </td>
+                            <td class="text-center os-time-cell">
+                                @if (req.CompletedAt.HasValue)
+                                {
+                                    <div>@req.CompletedAt.Value.ToString("yyyy-MM-dd")</div>
+                                    <div>@req.CompletedAt.Value.ToString("HH:mm:ss")</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (isClosed)
+                                {
+                                    <span class="os-status-btn os-status-close">Close</span>
+                                }
+                                else if (isWaitingPay)
+                                {
+                                    <span class="os-status-btn os-status-pay">Chờ thanh toán</span>
+                                }
+                                else if (isInstructorConfirmed)
+                                {
+                                    <span class="os-status-btn os-status-processing">GV đã xác nhận · Chờ Admin</span>
+                                }
+                                else if (isProcessing)
+                                {
+                                    <span class="os-status-btn os-status-processing">@(isAttendanceRec ? "Chờ GV xác nhận" : "Đang xử lý")</span>
+                                }
+                                else if (isRejected)
+                                {
+                                    <span class="os-status-btn os-status-rejected">Từ chối</span>
+                                }
+                                else if (isCancelled)
+                                {
+                                    <span class="os-status-btn os-status-cancelled">Đã hủy</span>
+                                }
+                            </td>
+                            <td class="text-center os-notify-cell">
+                                <div>@req.NotificationMessage</div>
+                                @if (!string.IsNullOrWhiteSpace(req.Details))
+                                {
+                                    <button type="button"
+                                            class="btn btn-link btn-sm p-0 mt-1 text-decoration-none small js-view-detail"
+                                            data-code="@req.OrderCode"
+                                            data-service="@req.ServiceName"
+                                            data-details="@req.Details"
+                                            data-attachment="@(req.AttachmentName ?? "")">
+                                        Xem nội dung đơn
+                                    </button>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (isWaitingPay)
+                                {
+                                    <div class="d-flex flex-column gap-1 align-items-center">
+                                        <form asp-action="PayFee" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="requestId" value="@req.Id" />
+                                            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                                                Thanh toán
+                                            </button>
+                                        </form>
+                                        <form asp-action="Cancel" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bạn muốn hủy đơn dịch vụ @req.OrderCode?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="requestId" value="@req.Id" />
+                                            <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-none">Hủy đơn</button>
+                                        </form>
+                                    </div>
+                                }
+                                else if (isProcessing || isInstructorConfirmed)
+                                {
+                                    <form asp-action="Cancel" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bạn muốn hủy đơn dịch vụ @req.OrderCode?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@req.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                            Hủy đơn
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (isClosed || isRejected)
+                                {
+                                    <button type="button"
+                                            class="os-btn-rate js-open-rate"
+                                            data-id="@req.Id"
+                                            data-code="@req.OrderCode"
+                                            data-service="@req.ServiceName"
+                                            data-rating="@(req.Rating ?? 5)"
+                                            data-comment="@(req.RatingComment ?? "")">
+                                        @(req.Rating.HasValue ? $"★ {req.Rating}/5" : "Đánh giá")
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Phân trang căn giữa y hệt Ảnh 4: Previous << 1 >> Next -->
+    <div class="os-pagination-center">
+        <a asp-action="History" asp-route-page="@Math.Max(1, Model.CurrentPage - 1)"
+           class="os-page-link @(Model.CurrentPage <= 1 ? "disabled" : "")">Previous</a>
+        <a asp-action="History" asp-route-page="1"
+           class="os-page-arrow @(Model.CurrentPage <= 1 ? "disabled" : "")">&laquo;</a>
+        @for (int p = 1; p <= Model.TotalPages; p++)
+        {
+            <a asp-action="History" asp-route-page="@p"
+               class="os-page-num @(p == Model.CurrentPage ? "active" : "")">@p</a>
+        }
+        <a asp-action="History" asp-route-page="@Model.TotalPages"
+           class="os-page-arrow @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">&raquo;</a>
+        <a asp-action="History" asp-route-page="@Math.Min(Model.TotalPages, Model.CurrentPage + 1)"
+           class="os-page-link @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">Next</a>
+    </div>
+</div>
+
+<!-- Modal Đánh giá chất lượng dịch vụ -->
+<div class="modal fade" id="rateServiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form asp-controller="OnlineServices" asp-action="Rate" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="requestId" id="rateRequestId" />
+                <div class="modal-header" style="background: #facc15;">
+                    <h5 class="modal-title fw-bold text-dark">Đánh giá chất lượng dịch vụ</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="small text-muted mb-2">
+                        Mã đơn: <strong id="rateOrderCode" class="text-dark"></strong> &middot;
+                        <span id="rateServiceName"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mức độ hài lòng của bạn</label>
+                        <select name="rating" id="rateStars" class="form-select">
+                            <option value="5">★★★★★ (5/5 - Rất hài lòng)</option>
+                            <option value="4">★★★★☆ (4/5 - Hài lòng)</option>
+                            <option value="3">★★★☆☆ (3/5 - Bình thường)</option>
+                            <option value="2">★★☆☆☆ (2/5 - Chưa hài lòng)</option>
+                            <option value="1">★☆☆☆☆ (1/5 - Rất không hài lòng)</option>
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">Nhận xét / Góp ý (tùy chọn)</label>
+                        <textarea name="comment" id="rateComment" rows="3" class="form-control"
+                                  placeholder="Chia sẻ trải nghiệm xử lý dịch vụ của Phòng Đào tạo..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-warning fw-bold px-4">Gửi đánh giá</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Xem chi tiết nội dung đơn -->
+<div class="modal fade" id="detailServiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header text-white" style="background: #1d4ed8;">
+                <h5 class="modal-title fw-bold">Chi tiết Đơn dịch vụ <span id="dtCode"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+                <div class="mb-2"><strong>Loại dịch vụ:</strong> <span id="dtService"></span></div>
+                <div class="mb-2"><strong>Nội dung sinh viên gửi:</strong></div>
+                <div class="p-3 rounded bg-light border mb-2" id="dtDetails"></div>
+                <div id="dtAttachWrap" class="d-none">
+                    <strong>Minh chứng / Tệp đính kèm:</strong> <span id="dtAttach" class="text-primary"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var rateModalEl = document.getElementById('rateServiceModal');
+            var rateModal = rateModalEl ? new bootstrap.Modal(rateModalEl) : null;
+            document.querySelectorAll('.js-open-rate').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('rateRequestId').value = btn.getAttribute('data-id') || '';
+                    document.getElementById('rateOrderCode').textContent = btn.getAttribute('data-code') || '';
+                    document.getElementById('rateServiceName').textContent = btn.getAttribute('data-service') || '';
+                    document.getElementById('rateStars').value = btn.getAttribute('data-rating') || '5';
+                    document.getElementById('rateComment').value = btn.getAttribute('data-comment') || '';
+                    if (rateModal) rateModal.show();
+                });
+            });
+
+            var detailModalEl = document.getElementById('detailServiceModal');
+            var detailModal = detailModalEl ? new bootstrap.Modal(detailModalEl) : null;
+            document.querySelectorAll('.js-view-detail').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('dtCode').textContent = btn.getAttribute('data-code') || '';
+                    document.getElementById('dtService').textContent = btn.getAttribute('data-service') || '';
+                    document.getElementById('dtDetails').textContent = btn.getAttribute('data-details') || '';
+                    var att = btn.getAttribute('data-attachment') || '';
+                    var wrap = document.getElementById('dtAttachWrap');
+                    if (att) {
+                        document.getElementById('dtAttach').textContent = att;
+                        wrap.classList.remove('d-none');
+                    } else {
+                        wrap.classList.add('d-none');
+                    }
+                    if (detailModal) detailModal.show();
+                });
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,87 @@
+@model IEnumerable<StudentManagement.Models.Course>
+@{
+    ViewData["Title"] = "Danh sách Khóa học & Phân công";
+    bool isAdmin = User.IsInRole("Admin");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-1">Quản lý Khóa học &amp; Phân công Giảng viên</h3>
+        <small class="text-muted">Áp dụng SRP, ISP (<code>IEnrollmentService</code>) &amp; OCP (<code>IGradeClassificationStrategy</code>)</small>
+    </div>
+    @if (isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-warning fw-semibold text-nowrap">+ Tạo Khóa học mới</a>
+    }
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-clean align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="col-compact">Mã KH</th>
+                    <th>Tên khóa học</th>
+                    <th class="col-compact text-center">Tín chỉ</th>
+                    <th class="col-compact">Giảng viên phụ trách</th>
+                    <th class="col-compact text-center">Sĩ số</th>
+                    <th class="col-actions">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Chưa có khóa học nào.</td>
+                    </tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="col-compact">
+                            <span class="badge bg-warning text-dark px-2 py-1">@item.CourseCode</span>
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-dark">@item.Title</div>
+                            @if (!string.IsNullOrEmpty(item.Description))
+                            {
+                                <small class="text-muted d-block text-truncate" style="max-width: 420px;" title="@item.Description">
+                                    @item.Description
+                                </small>
+                            }
+                        </td>
+                        <td class="col-compact text-center fw-semibold">@item.Credits</td>
+                        <td class="col-compact">
+                            @if (item.Instructor != null)
+                            {
+                                <span class="badge bg-success px-2 py-1">@item.Instructor.AcademicTitle @item.Instructor.FullName</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary px-2 py-1">Chưa phân công</span>
+                            }
+                        </td>
+                        <td class="col-compact text-center">
+                            <span class="badge bg-info text-dark px-2 py-1">@item.Enrollments.Count SV</span>
+                        </td>
+                        <td class="col-actions">
+                            <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+                                <a asp-action="Attendance" asp-route-courseId="@item.Id" class="btn btn-sm btn-success text-nowrap fw-semibold">
+                                    ✓ Điểm danh
+                                </a>
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-primary text-nowrap">
+                                    Chi tiết &amp; @(isAdmin ? "Ghi danh" : "Chấm điểm")
+                                </a>
+                                @if (isAdmin)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary text-nowrap">Sửa</a>
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger text-nowrap">Xóa</a>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

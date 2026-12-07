@@ -1,0 +1,63 @@
+@model IEnumerable<StudentManagement.Models.ApplicationUser>
+@{
+    ViewData["Title"] = "Quản lý Tài khoản & Phân quyền";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-1">Quản lý Tài khoản &amp; Phân quyền (Chỉ Admin)</h3>
+        <small class="text-muted">Admin có thể tạo tài khoản mới và gán Role (<code>Admin</code>, <code>Instructor / Teacher</code>, <code>Student</code>)</small>
+    </div>
+    <a asp-action="Create" class="btn btn-danger fw-semibold text-nowrap">+ Tạo Tài khoản &amp; Role mới</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-clean align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="col-compact">Username</th>
+                    <th>Họ và tên</th>
+                    <th>Email</th>
+                    <th class="col-compact">Role hiện tại</th>
+                    <th style="min-width: 240px;">Đổi Role</th>
+                    <th class="col-actions">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model)
+                {
+                    var badgeClass = user.Role switch
+                    {
+                        "Admin" => "bg-danger",
+                        "Instructor" => "bg-success",
+                        _ => "bg-info text-dark"
+                    };
+                    <tr>
+                        <td class="col-compact fw-bold">@user.Username</td>
+                        <td class="text-nowrap">@user.FullName</td>
+                        <td>@user.Email</td>
+                        <td class="col-compact"><span class="badge @badgeClass px-2 py-1">@user.Role</span></td>
+                        <td>
+                            <form asp-action="UpdateRole" method="post" class="d-flex align-items-center gap-1 flex-nowrap">
+                                <input type="hidden" name="id" value="@user.Id" />
+                                <select name="role" class="form-select form-select-sm">
+                                    <option value="Student" selected="@(user.Role == "Student")">Student</option>
+                                    <option value="Instructor" selected="@(user.Role == "Instructor")">Instructor (Teacher)</option>
+                                    <option value="Admin" selected="@(user.Role == "Admin")">Admin</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Lưu</button>
+                            </form>
+                        </td>
+                        <td class="col-actions">
+                            <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Xóa tài khoản @user.Username?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

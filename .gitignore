@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+/benchmark_temp/
+/StudentManagement/App_Data/
+/StudentManagement/appsettings.json

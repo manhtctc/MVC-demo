@@ -1,0 +1,319 @@
+@inject StudentManagement.Models.EnrollmentLimits Limits
+@model StudentManagement.Models.NewCourseEnrollmentViewModel
+@{
+    ViewData["Title"] = "Đăng ký Khóa học";
+    bool isAdmin = User.IsInRole("Admin");
+    bool canEnroll = isAdmin || User.IsInRole("Student");
+}
+
+<div class="tcm-enroll-page">
+    <!-- 1. Poster Ảnh Thật Đầu Trang (Full-Bleed Flat Hero) -->
+    <section class="tcm-enroll-hero">
+        <img src="~/images/poster-enrollment-hero.jpg" asp-append-version="true"
+             alt="Cổng Đăng ký Khóa học TCM.EDU"
+             class="tcm-enroll-hero-img" />
+        <div class="tcm-enroll-hero-scrim"></div>
+        <div class="tcm-enroll-hero-inner">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-4">
+                <div style="max-width: 660px;">
+                    <div class="tcm-hero-kicker">Cổng Ghi danh Học phần · TCM.EDU</div>
+                    <h1 class="tcm-hero-title mb-2" style="font-size: clamp(1.65rem, 2.5vw, 2.2rem);">
+                        Đăng ký Khóa học Công nghệ Thông tin
+                    </h1>
+                    <p class="tcm-hero-desc mb-0">
+                        @if (isAdmin)
+                        {
+                            <span>Quản trị viên có toàn quyền thêm người học mới hoặc ghi danh sinh viên vào học phần với hiệu lực xác nhận ngay lập tức.</span>
+                        }
+                        else
+                        {
+                            <span>Chọn học phần phù hợp và gửi yêu cầu ghi danh trực tuyến. Hệ thống xác nhận ngay khi lớp còn chỗ (tối đa 5 học phần).</span>
+                        }
+                    </p>
+                </div>
+
+                @if (Model.CurrentStudent != null)
+                {
+                    <div class="tcm-enroll-student-strip">
+                        <div>
+                            <div class="text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.08em; color: #93c5fd;">Hồ sơ Sinh viên</div>
+                            <div class="fw-bold text-white">@Model.CurrentStudent.FullName · @Model.CurrentStudent.StudentCode</div>
+                        </div>
+                        <a asp-controller="Students" asp-action="Details" asp-route-id="@Model.CurrentStudent.Id"
+                           class="btn btn-sm btn-outline-light rounded-pill px-3 text-nowrap">
+                            Bảng điểm
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. Danh mục Học phần Đang mở (Bố cục phẳng, kèm ảnh thật từng môn) -->
+    <section class="tcm-band tcm-band-slate">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+            <div>
+                <span class="tcm-kicker">Học kỳ Hiện tại</span>
+                <h2 class="tcm-section-title mb-0">Học phần Đang mở Đăng ký (@Model.Courses.Count)</h2>
+            </div>
+            <a href="#phieu-dang-ky" class="fw-semibold text-primary text-decoration-none">
+                Đi tới Phiếu đăng ký bên dưới &darr;
+            </a>
+        </div>
+
+        <div class="row g-4">
+            @foreach (var course in Model.Courses)
+            {
+                Model.CourseStatuses.TryGetValue(course.Id, out var status);
+                var coursePhoto = course.CourseCode switch
+                {
+                    "SE101" => Url.Content("~/images/it-se101-real.jpg"),
+                    "SE102" => Url.Content("~/images/it-se102-real.jpg"),
+                    "IS201" => Url.Content("~/images/it-is201-real.jpg"),
+                    _ => Url.Content("~/images/it-se101-real.jpg")
+                };
+
+                <div class="col-md-6 col-lg-4">
+                    <article class="tcm-flat-course-item">
+                        <div class="tcm-flat-course-thumb ratio ratio-16x9 bg-dark">
+                            <img src="@coursePhoto" alt="@course.Title" />
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="tcm-course-code-tag">@course.CourseCode</span>
+                            <span class="small fw-bold text-primary text-uppercase">@course.Credits Tín chỉ</span>
+                            <span class="small text-muted">Còn @Limits.RemainingSeats(course)/@Limits.ClassCapacity chỗ</span>
+                        </div>
+
+                        <h5 class="fw-bold text-dark mb-1">@course.Title</h5>
+                        <p class="small text-muted mb-2 flex-grow-1">@course.Description</p>
+                        <div class="small text-secondary mb-3">
+                            Giảng viên: <strong class="text-dark">@(course.Instructor != null ? $"{course.Instructor.AcademicTitle} {course.Instructor.FullName}" : "Đang phân công")</strong>
+                        </div>
+
+                        <div class="pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id"
+                               class="small fw-semibold text-secondary text-decoration-none">
+                                Xem đề cương &rarr;
+                            </a>
+
+                            @if (!isAdmin && status == StudentManagement.Models.EnrollmentStatus.Approved)
+                            {
+                                <span class="tcm-status-tag tcm-status-approved">Đã xác nhận</span>
+                            }
+                            else if (!isAdmin && status == StudentManagement.Models.EnrollmentStatus.Pending)
+                            {
+                                <span class="tcm-status-tag tcm-status-pending">Chờ Admin duyệt</span>
+                            }
+                            else if (Limits.RemainingSeats(course) == 0)
+                            {
+                                <span class="small text-muted">Lớp đã đầy</span>
+                            }
+                            else if (canEnroll)
+                            {
+                                <form asp-action="QuickEnroll" method="post" class="d-flex align-items-center gap-2">
+                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                    @if (isAdmin && Model.AllStudents.Any())
+                                    {
+                                        <select name="studentId" class="form-select form-select-sm tcm-flat-input" style="max-width: 155px;">
+                                            @foreach (var s in Model.AllStudents)
+                                            {
+                                                <option value="@s.Id">@s.StudentCode - @s.FullName</option>
+                                            }
+                                        </select>
+                                    }
+                                    <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold text-nowrap">
+                                        @(isAdmin ? "Thêm vào lớp" : "Đăng ký nhanh")
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- 3. Phiếu Đăng ký & Trạng thái Ghi danh (Phẳng, phân tách bằng đường kẻ mảnh) -->
+    <section id="phieu-dang-ky" class="tcm-band tcm-band-white">
+        <div class="row g-0">
+            <!-- Cột trái: Phiếu đăng ký -->
+            <div class="col-lg-6 tcm-flat-divider-col">
+                <div class="mb-4">
+                    <span class="tcm-kicker">@(isAdmin ? "Quyền Quản trị · Xác nhận Trực tiếp" : "Đăng ký trực tuyến")</span>
+                    <h2 class="tcm-section-title mb-1">Phiếu Đăng ký Khóa học</h2>
+                    <p class="small text-secondary mb-0">
+                        @if (isAdmin)
+                        {
+                            <span>Điền thông tin học viên và chọn học phần để ghi danh trực tiếp vào hệ thống.</span>
+                        }
+                        else
+                        {
+                            <span>Chỉ sử dụng Email tài khoản sinh viên của bạn. Mỗi sinh viên đăng ký tối đa 5 học phần và được xác nhận ngay khi lớp còn chỗ.</span>
+                        }
+                    </p>
+                </div>
+
+                @if (!canEnroll)
+                {
+                    <div class="p-3 border rounded-3 bg-light text-secondary small">
+                        Tài khoản <strong>Instructor</strong> đang ở chế độ xem chương trình học phần. Chỉ tài khoản <strong>Student</strong> hoặc <strong>Admin</strong> được phép gửi phiếu đăng ký.
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="RegisterNewStudentCourse" method="post">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Form.CourseId" class="form-label small fw-bold text-dark"></label>
+                            <select asp-for="Form.CourseId" class="form-select tcm-flat-input" required>
+                                <option value="">-- Chọn học phần muốn tham gia --</option>
+                                @foreach (var c in Model.Courses)
+                                {
+                                    <option value="@c.Id">
+                                        [@c.CourseCode] @c.Title (@c.Credits TC - @(c.Instructor != null ? c.Instructor.FullName : "Đang phân công"))
+                                    </option>
+                                }
+                            </select>
+                            <span asp-validation-for="Form.CourseId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Form.FullName" class="form-label small fw-bold text-dark"></label>
+                            <input asp-for="Form.FullName" class="form-control tcm-flat-input" placeholder="VD: Nguyễn Minh Anh" />
+                            <span asp-validation-for="Form.FullName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-7">
+                                <label asp-for="Form.Email" class="form-label small fw-bold text-dark"></label>
+                                @if (!isAdmin && !string.IsNullOrWhiteSpace(Model.Form.Email))
+                                {
+                                    <input asp-for="Form.Email" class="form-control tcm-flat-input bg-light" readonly />
+                                }
+                                else
+                                {
+                                    <input asp-for="Form.Email" class="form-control tcm-flat-input" placeholder="email@student.edu.vn" />
+                                }
+                                <span asp-validation-for="Form.Email" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-5">
+                                <label asp-for="Form.PhoneNumber" class="form-label small fw-bold text-dark"></label>
+                                <input asp-for="Form.PhoneNumber" class="form-control tcm-flat-input" placeholder="09xx..." />
+                                <span asp-validation-for="Form.PhoneNumber" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-5">
+                                <label asp-for="Form.DateOfBirth" class="form-label small fw-bold text-dark"></label>
+                                <input asp-for="Form.DateOfBirth" class="form-control tcm-flat-input" type="date" />
+                                <span asp-validation-for="Form.DateOfBirth" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-7">
+                                <label asp-for="Form.Major" class="form-label small fw-bold text-dark"></label>
+                                <input asp-for="Form.Major" class="form-control tcm-flat-input" placeholder="VD: Kỹ thuật Phần mềm" />
+                                <span asp-validation-for="Form.Major" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold">
+                            @(isAdmin ? "Đăng ký và Xác nhận ngay" : "Đăng ký học phần")
+                        </button>
+                    </form>
+                }
+            </div>
+
+            <!-- Cột phải: Trạng thái ghi danh cá nhân / Quy trình ghi danh -->
+            <div class="col-lg-6 tcm-flat-right-col">
+                @if (Model.CurrentStudent != null)
+                {
+                    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+                        <div>
+                            <span class="tcm-kicker">Theo dõi Tiến độ</span>
+                            <h2 class="tcm-section-title mb-0">Trạng thái Khóa học của bạn (@Model.CurrentStudent.Enrollments.Count)</h2>
+                        </div>
+                        <a asp-controller="Students" asp-action="Details" asp-route-id="@Model.CurrentStudent.Id"
+                           class="small fw-semibold text-primary text-decoration-none">
+                            Xem bảng điểm chi tiết &rarr;
+                        </a>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table tcm-flat-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Mã KH</th>
+                                    <th>Tên học phần</th>
+                                    <th class="text-center">Trạng thái</th>
+                                    <th class="text-end">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.CurrentStudent.Enrollments.Any())
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-4">Bạn chưa gửi yêu cầu đăng ký học phần nào.</td>
+                                    </tr>
+                                }
+                                @foreach (var e in Model.CurrentStudent.Enrollments)
+                                {
+                                    <tr>
+                                        <td><span class="tcm-course-code-tag">@e.Course?.CourseCode</span></td>
+                                        <td class="fw-semibold text-dark">@e.Course?.Title</td>
+                                        <td class="text-center">
+                                            @if (e.Status == StudentManagement.Models.EnrollmentStatus.Approved)
+                                            {
+                                                <span class="tcm-status-tag tcm-status-approved">Đã xác nhận</span>
+                                            }
+                                            else if (e.Status == StudentManagement.Models.EnrollmentStatus.Pending)
+                                            {
+                                                <span class="tcm-status-tag tcm-status-pending">Chờ duyệt</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="tcm-status-tag tcm-status-rejected">Từ chối</span>
+                                            }
+                                        </td>
+                                        <td class="text-end">
+                                            @if (e.Status != StudentManagement.Models.EnrollmentStatus.Approved || isAdmin)
+                                            {
+                                                <form asp-action="CancelEnrollment" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Hủy yêu cầu đăng ký khóa học này?');">
+                                                    <input type="hidden" name="enrollmentId" value="@e.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 text-nowrap">Hủy</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">Đã khóa</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <span class="tcm-kicker">Quy trình Ghi danh Chuẩn</span>
+                        <h2 class="tcm-section-title mb-2">Quy định đăng ký học phần</h2>
+                        <p class="small text-secondary mb-3">
+                            Mỗi lớp nhận tối đa @Limits.ClassCapacity sinh viên. Chỗ học được xác nhận khi đăng ký thành công.
+                        </p>
+                    </div>
+                    <div class="tcm-editorial-photo ratio ratio-16x9">
+                        <img src="~/images/tcm-it-lab.jpg" asp-append-version="true" alt="Phòng thực hành CNTT TCM.EDU" />
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

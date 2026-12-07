@@ -1,0 +1,204 @@
+@model StudentManagement.Models.StudentInboxViewModel
+@{
+    ViewData["Title"] = "Hộp thư Thông báo";
+}
+
+<div class="pka-portal-wrap">
+    <!-- Đầu trang Hộp thư Sinh viên -->
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">Hộp thư Thông báo chính thức · @Model.StudentCode</div>
+            <h2 class="fw-bold mb-1" style="font-size: clamp(1.4rem, 2.2vw, 1.9rem);">
+                Thông báo &amp; Thư từ Phòng Đào tạo
+            </h2>
+            <div class="small opacity-90">
+                Tất cả thông báo xác nhận học phần, lịch học và thư chính thức từ Ban Quản trị gửi tới <strong>@Model.StudentName</strong> (@Model.Email).
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (Model.UnreadCount > 0)
+            {
+                <form asp-action="MarkAllRead" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-light text-primary rounded-pill px-3 fw-semibold shadow-sm">
+                        ✓ Đánh dấu tất cả đã đọc (@Model.UnreadCount)
+                    </button>
+                </form>
+            }
+            <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-outline-light rounded-pill px-3 fw-semibold">
+                Đăng ký học phần &rarr;
+            </a>
+        </div>
+    </section>
+
+    <!-- Bộ lọc nhanh -->
+    <div class="pka-board-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Index" asp-route-filter="all"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ActiveFilter == "all" ? "btn-primary" : "btn-outline-secondary")">
+                    Tất cả (@Model.TotalCount)
+                </a>
+                <a asp-action="Index" asp-route-filter="unread"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ActiveFilter == "unread" ? "btn-danger" : "btn-outline-danger")">
+                    Chưa đọc (@Model.UnreadCount)
+                </a>
+                <a asp-action="Index" asp-route-filter="course"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ActiveFilter == "course" ? "btn-success" : "btn-outline-success")">
+                    Kết quả ĐK Học phần (@Model.CourseNoticeCount)
+                </a>
+                <a asp-action="Index" asp-route-filter="admin"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ActiveFilter == "admin" ? "btn-info text-dark" : "btn-outline-primary")">
+                    Thông báo Admin (@Model.AdminNoticeCount)
+                </a>
+            </div>
+            <span class="small text-muted">Bấm <strong>Đọc bức thư</strong> để xem nguyên bản thư chính thức có đóng dấu TCM.EDU</span>
+        </div>
+
+        @if (Model.FilteredRecords.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">
+                <div class="fs-2 mb-2">📭</div>
+                <div class="fw-semibold text-dark mb-1">Không có thông báo nào trong mục này</div>
+                <div class="small">Khi Admin gửi thông báo lớp học phần hoặc phê duyệt đăng ký học, thư sẽ xuất hiện ngay tại đây.</div>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var rec in Model.FilteredRecords)
+                {
+                    var vnTime = rec.OccurredAt.ToOffset(TimeSpan.FromHours(7));
+                    bool isUnread = !rec.IsReadByStudent;
+                    string eventLabel = rec.EventType switch
+                    {
+                        StudentMailEventType.EnrollmentApproved => "Xác nhận ĐK học phần",
+                        StudentMailEventType.EnrollmentRejected => "Phản hồi ĐK học phần",
+                        StudentMailEventType.CustomAdminNotice => "Thông báo từ Admin",
+                        StudentMailEventType.Register => "Chào mừng sinh viên",
+                        _ => "Bảo mật đăng nhập"
+                    };
+                    string eventBadge = rec.EventType switch
+                    {
+                        StudentMailEventType.EnrollmentApproved => "bg-success text-white",
+                        StudentMailEventType.EnrollmentRejected => "bg-danger text-white",
+                        StudentMailEventType.CustomAdminNotice => "bg-primary text-white",
+                        StudentMailEventType.Register => "bg-info text-dark",
+                        _ => "bg-secondary text-white"
+                    };
+
+                    <div class="p-3 rounded-3 border @(isUnread ? "border-primary bg-primary bg-opacity-10" : "bg-white")"
+                         data-letter-card="@rec.Id">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @if (isUnread)
+                                {
+                                    <span class="badge bg-danger rounded-pill px-2 js-unread-badge">Mới</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border rounded-pill px-2">Đã đọc</span>
+                                }
+                                <span class="badge @eventBadge rounded-pill px-2">@eventLabel</span>
+                                <span class="font-monospace small text-primary fw-bold">@rec.LetterCode</span>
+                            </div>
+                            <span class="small text-muted">🕒 @vnTime.ToString("HH:mm · dd/MM/yyyy")</span>
+                        </div>
+
+                        <h6 class="fw-bold text-dark mb-1">@rec.Subject</h6>
+                        @if (!string.IsNullOrWhiteSpace(rec.ExtraDetail))
+                        {
+                            <p class="small text-secondary mb-2" style="white-space: pre-line;">@rec.ExtraDetail</p>
+                        }
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top border-secondary border-opacity-10">
+                            <span class="small text-muted">
+                                Nguồn phát hành: <strong class="text-dark">@rec.AuthMethod</strong>
+                                @if (rec.Status == StudentMailStatus.Sent)
+                                {
+                                    <span class="ms-2 badge bg-success bg-opacity-10 text-success">✓ Đã gửi thêm bản sao Gmail</span>
+                                }
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button type="button"
+                                        class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold js-open-student-letter"
+                                        data-id="@rec.Id"
+                                        data-title="@rec.LetterCode — @rec.Subject">
+                                    ✉ Đọc bức thư chính thức
+                                </button>
+                                @if (isUnread)
+                                {
+                                    <form asp-action="MarkRead" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@rec.Id" />
+                                        <input type="hidden" name="returnFilter" value="@Model.ActiveFilter" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                            Đánh dấu đã đọc
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Đọc nguyên bản Bức thư điện tử chính thức -->
+<div class="modal fade" id="studentLetterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg overflow-hidden">
+            <div class="modal-header bg-primary text-white py-2 px-3">
+                <h6 class="modal-title fw-bold mb-0 text-truncate" id="studentLetterTitle">Bức thư Thông báo TCM.EDU</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <a id="studentLetterFullLink" href="#" target="_blank" class="btn btn-sm btn-light rounded-pill px-2 py-0 fw-semibold" style="font-size: 0.75rem;">
+                        Mở tab mới &nearr;
+                    </a>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0" style="background: #eef3fa;">
+                <iframe id="studentLetterFrame" title="Nội dung bức thư" style="width: 100%; height: 74vh; border: 0; display: block;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var modalEl = document.getElementById('studentLetterModal');
+            var frame = document.getElementById('studentLetterFrame');
+            var titleEl = document.getElementById('studentLetterTitle');
+            var fullLink = document.getElementById('studentLetterFullLink');
+
+            document.querySelectorAll('.js-open-student-letter').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var id = btn.getAttribute('data-id');
+                    var title = btn.getAttribute('data-title') || 'Bức thư Thông báo TCM.EDU';
+                    var url = '/StudentNotifications/Preview/' + encodeURIComponent(id);
+                    if (titleEl) titleEl.textContent = title;
+                    if (frame) frame.src = url;
+                    if (fullLink) fullLink.href = url;
+
+                    // Cập nhật trực quan ngay trạng thái đã đọc trên thẻ
+                    var card = document.querySelector('[data-letter-card="' + id + '"]');
+                    if (card) {
+                        card.classList.remove('border-primary', 'bg-primary', 'bg-opacity-10');
+                        card.classList.add('bg-white');
+                        var badge = card.querySelector('.js-unread-badge');
+                        if (badge) {
+                            badge.className = 'badge bg-light text-muted border rounded-pill px-2';
+                            badge.textContent = 'Đã đọc';
+                        }
+                    }
+
+                    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.show();
+                });
+            });
+        })();
+    </script>
+}

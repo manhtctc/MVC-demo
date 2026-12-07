@@ -1,0 +1,63 @@
+@model IEnumerable<StudentManagement.Models.Student>
+@{
+    ViewData["Title"] = "Danh sách Sinh viên";
+    bool isAdmin = User.IsInRole("Admin");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-1">Quản lý Sinh viên</h3>
+        <small class="text-muted">Áp dụng SRP, LSP (<code>Person</code>) &amp; DIP (<code>IStudentService</code>)</small>
+    </div>
+    @if (isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-primary fw-semibold text-nowrap">+ Thêm Sinh viên mới</a>
+    }
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-clean align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="col-compact">Mã SV</th>
+                    <th>Họ và tên</th>
+                    <th class="col-compact">Ngày sinh</th>
+                    <th>Email</th>
+                    <th>Chuyên ngành</th>
+                    <th class="col-compact text-center">Số môn ĐK</th>
+                    <th class="col-actions">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có sinh viên nào trong hệ thống.</td>
+                    </tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="col-compact"><span class="badge bg-primary px-2 py-1">@item.StudentCode</span></td>
+                        <td class="fw-semibold text-nowrap">@item.FullName</td>
+                        <td class="col-compact">@item.DateOfBirth.ToString("dd/MM/yyyy")</td>
+                        <td>@item.Email</td>
+                        <td>@item.Major</td>
+                        <td class="col-compact text-center"><span class="badge bg-info text-dark px-2 py-1">@item.Enrollments.Count môn</span></td>
+                        <td class="col-actions">
+                            <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-info text-nowrap">Chi tiết</a>
+                                @if (isAdmin)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary text-nowrap">Sửa</a>
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger text-nowrap">Xóa</a>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

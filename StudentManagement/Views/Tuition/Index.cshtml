@@ -1,0 +1,419 @@
+@model StudentManagement.Models.StudentTuitionViewModel
+@{
+    ViewData["Title"] = "Học phí & Thanh toán";
+    var studentCode = Model.CurrentStudent?.StudentCode ?? "SV";
+    var studentName = Model.CurrentStudent?.FullName ?? User.Identity?.Name ?? "Sinh viên";
+    string FormatVnd(decimal amount) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "{0:N0} đ", amount);
+}
+
+<div class="pka-portal-wrap">
+    <!-- Banner tiêu đề Học phí -->
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">Cổng Tài chính Sinh viên &middot; @Model.Semester</div>
+            <h2 class="fw-bold mb-1" style="font-size: clamp(1.45rem, 2.2vw, 1.95rem);">
+                Học phí &amp; Công nợ Sinh viên
+            </h2>
+            <div class="small opacity-90">
+                Mã sinh viên: <strong>@studentCode</strong> &nbsp;|&nbsp; Họ tên: <strong>@studentName</strong> &nbsp;|&nbsp; Đơn giá: <strong>@FormatVnd(Model.FeePerCredit) / tín chỉ</strong>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            @if (Model.RemainingAmount > 0)
+            {
+                <button type="button"
+                        class="btn btn-light text-primary fw-bold rounded-pill px-4 shadow-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#payAllModal">
+                    Thanh toán toàn bộ (@FormatVnd(Model.RemainingAmount))
+                </button>
+            }
+            else
+            {
+                <span class="badge bg-success bg-opacity-25 text-white border border-white border-opacity-50 rounded-pill px-3 py-2 fs-6">
+                    ✓ Đã hoàn thành học phí học kỳ
+                </span>
+            }
+        </div>
+    </section>
+
+    <!-- 4 Thẻ thống kê tổng quan Học phí -->
+    <section class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #eff6ff; color: #1d4ed8;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Tổng học phí @Model.Semester</div>
+                    <div class="tcm-kpi-value text-dark">@FormatVnd(Model.TotalAmount)</div>
+                    <div class="small text-muted">@Model.TotalCredits tín chỉ (@Model.Items.Count học phần)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #ecfdf5; color: #059669;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Đã thanh toán</div>
+                    <div class="tcm-kpi-value text-success">@FormatVnd(Model.PaidAmount)</div>
+                    <div class="small text-muted">@Model.PaidCount / @Model.Items.Count học phần đã nộp</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: @(Model.RemainingAmount > 0 ? "#fef2f2" : "#ecfdf5"); color: @(Model.RemainingAmount > 0 ? "#dc2626" : "#059669");">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Công nợ còn lại</div>
+                    <div class="tcm-kpi-value @(Model.RemainingAmount > 0 ? "text-danger" : "text-success")">@FormatVnd(Model.RemainingAmount)</div>
+                    <div class="small text-muted">@Model.UnpaidCount khoản chưa đóng</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #fffbeb; color: #d97706;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Hạn nộp học kỳ</div>
+                    <div class="tcm-kpi-value text-dark">@Model.PaymentDeadline.ToString("dd/MM/yyyy")</div>
+                    <div class="small text-muted">Tránh gián đoạn lịch thi</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 1. CHI TIẾT HỌC PHÍ THEO HỌC PHẦN (Khung bảng chuẩn, không gãy dòng số tiền) -->
+    <section class="tcm-tuition-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="tcm-invoice-heading mb-0">CHI TIẾT HỌC PHÍ THEO HỌC PHẦN</h5>
+                <div class="small text-muted">Tính tự động dựa trên số tín chỉ các học phần bạn đã đăng ký</div>
+            </div>
+            <a asp-controller="Enrollments" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold no-print">
+                + Đăng ký thêm học phần
+            </a>
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="p-4 text-center text-muted border rounded">
+                Không có dữ liệu học phần trong @Model.Semester.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="tcm-invoice-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 90px;">MÃ HP</th>
+                            <th class="text-start">TÊN HỌC PHẦN</th>
+                            <th style="width: 82px;">TÍN CHỈ</th>
+                            <th style="width: 128px;">ĐƠN GIÁ</th>
+                            <th style="width: 138px;">THÀNH TIỀN</th>
+                            <th style="width: 175px;">TRẠNG THÁI</th>
+                            <th style="width: 150px;" class="no-print">THAO TÁC</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="text-center fw-bold text-primary text-nowrap">@item.CourseCode</td>
+                                <td class="text-start">
+                                    <div class="fw-semibold text-dark">@item.CourseTitle</div>
+                                    <div class="small text-muted">
+                                        Hạn nộp: @item.DueDate.ToString("dd/MM/yyyy")
+                                        @if (item.EnrollmentStatus == EnrollmentStatus.Pending)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1">Chờ Admin duyệt HP</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-center fw-semibold text-nowrap">@item.Credits</td>
+                                <td class="text-end text-muted text-nowrap">@FormatVnd(item.UnitPrice)</td>
+                                <td class="text-end fw-bold text-dark text-nowrap">@FormatVnd(item.Amount)</td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.PaymentStatus == TuitionStatus.Paid)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1">
+                                            ✓ Đã thanh toán
+                                        </span>
+                                        <div class="small text-muted mt-1 font-monospace" style="font-size: 0.72rem;">@item.TransactionCode</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill px-3 py-1">
+                                            Chưa thanh toán
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap no-print">
+                                    @if (item.PaymentStatus == TuitionStatus.Paid)
+                                    {
+                                        <span class="small text-muted fw-semibold">
+                                            @(item.PaidAt?.ToString("dd/MM/yyyy HH:mm") ?? "Đã hoàn tất")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#payCourseModal"
+                                                data-course-id="@item.CourseId"
+                                                data-course-code="@item.CourseCode"
+                                                data-course-title="@item.CourseTitle"
+                                                data-course-amount="@FormatVnd(item.Amount)">
+                                            Thanh toán ngay
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <!-- Công nợ Dịch vụ Trực tuyến (Debtlist - nếu có đơn dịch vụ ở trạng thái Chờ thanh toán) -->
+    @if (Model.PendingServiceDebts.Count > 0)
+    {
+        <section class="tcm-tuition-card mb-4" style="border-color: #fdba74;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="tcm-invoice-heading text-danger mb-0">CÔNG NỢ DỊCH VỤ TRỰC TUYẾN (DEBTLIST)</h5>
+                    <div class="small text-muted">Thanh toán lệ phí để đơn dịch vụ tự động chuyển sang Phòng Đào tạo xử lý</div>
+                </div>
+                <a asp-controller="OnlineServices" asp-action="History" class="btn btn-sm btn-outline-primary rounded-pill px-3 no-print">
+                    Xem Lịch sử dịch vụ
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="tcm-invoice-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Mã đơn</th>
+                            <th class="text-start">Loại dịch vụ</th>
+                            <th class="text-start">Nội dung</th>
+                            <th style="width: 130px;">Lệ phí</th>
+                            <th style="width: 150px;" class="no-print">Thanh toán</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var debt in Model.PendingServiceDebts)
+                        {
+                            <tr>
+                                <td class="text-center fw-bold text-primary text-nowrap">@debt.OrderCode</td>
+                                <td class="fw-semibold text-dark">@debt.ServiceName</td>
+                                <td class="text-muted small">@debt.Details</td>
+                                <td class="text-end fw-bold text-danger text-nowrap">@FormatVnd(debt.Fee)</td>
+                                <td class="text-center text-nowrap no-print">
+                                    <form asp-controller="OnlineServices" asp-action="PayFee" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@debt.Id" />
+                                        <input type="hidden" name="returnTo" value="Tuition" />
+                                        <button type="submit" class="btn btn-sm btn-primary fw-semibold rounded-pill px-3">
+                                            Thanh toán ngay
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <!-- 2. THÔNG TIN GIAO DỊCH, HÓA ĐƠN (Bảng 7 cột chuẩn y hệt ảnh mẫu: STT | Số tiền | Loại | Mã hóa đơn | Học kỳ | Thời gian | Chú thích) -->
+    <section class="tcm-tuition-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="tcm-invoice-heading mb-0">THÔNG TIN GIAO DỊCH, HÓA ĐƠN</h5>
+        </div>
+
+        <div class="table-responsive">
+            <table class="tcm-invoice-table">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">STT</th>
+                        <th style="width: 135px;">Số tiền</th>
+                        <th style="width: 110px;">Loại</th>
+                        <th style="width: 185px;">Mã hóa đơn</th>
+                        <th style="width: 130px;">Học kỳ</th>
+                        <th style="width: 145px;">Thời gian</th>
+                        <th>Chú thích</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Transactions.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted fw-semibold">
+                                Không có dữ liệu
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int stt = 1;
+                        foreach (var tx in Model.Transactions)
+                        {
+                            Model.CourseLookup.TryGetValue(tx.CourseId, out var c);
+                            bool isService = tx.TransactionCode.StartsWith("TCM-DV-", StringComparison.OrdinalIgnoreCase) || c == null;
+                            var noteDisplay = c != null
+                                ? $"{c.CourseCode} - {c.Title} ({tx.PaymentMethod})"
+                                : $"{tx.Note} ({tx.PaymentMethod})";
+                            <tr>
+                                <td class="text-center fw-semibold">@(stt++)</td>
+                                <td class="text-end fw-bold text-success text-nowrap">@FormatVnd(tx.Amount)</td>
+                                <td class="text-center text-nowrap">
+                                    @if (isService)
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2">Dịch vụ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2">Học phí</span>
+                                    }
+                                </td>
+                                <td class="text-center font-monospace fw-semibold text-primary text-nowrap">@tx.TransactionCode</td>
+                                <td class="text-center text-nowrap">@tx.Semester</td>
+                                <td class="text-center text-muted text-nowrap">@((tx.PaidAt ?? tx.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</td>
+                                <td class="text-start">@noteDisplay</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 3. Thông tin Tài khoản Nhà trường -->
+    <section class="tcm-tuition-card no-print">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-8">
+                <div class="fw-bold text-dark mb-1">Thông tin Tài khoản Thụ hưởng - Trường Đại học TCM.EDU</div>
+                <div class="small text-muted">
+                    Ngân hàng: <strong>BIDV - Chi nhánh Cầu Giấy (Hà Nội)</strong> &nbsp;|&nbsp;
+                    STK: <strong class="text-primary font-monospace">2151 0008 9968 68</strong> &nbsp;|&nbsp;
+                    Chủ TK: <strong>TRƯỜNG ĐẠI HỌC TCM.EDU</strong>
+                </div>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <div class="small text-muted mb-1">Cú pháp chuyển khoản chuẩn:</div>
+                <span class="fw-semibold font-monospace bg-light border rounded px-3 py-1 d-inline-block text-dark">
+                    @studentCode HP @Model.Semester.Replace(" ", "")
+                </span>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Modal Thanh toán từng học phần -->
+<div class="modal fade" id="payCourseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form asp-controller="Tuition" asp-action="PayCourse" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="courseId" id="modalCourseId" />
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title fw-bold">Thanh toán Học phí Trực tuyến</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="bg-light rounded p-3 mb-3 border">
+                        <div class="small text-muted">Học phần thanh toán</div>
+                        <div class="fw-bold text-dark" id="modalCourseLabel">—</div>
+                        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                            <span class="small text-muted">Số tiền cần thanh toán:</span>
+                            <span class="fw-bold text-primary fs-5" id="modalCourseAmount">0 đ</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Phương thức thanh toán</label>
+                        <select name="paymentMethod" class="form-select">
+                            <option value="Chuyển khoản QR (VietQR)">Chuyển khoản nhanh VietQR / BIDV</option>
+                            <option value="Ví điện tử VNPay / MoMo">Ví điện tử VNPay / MoMo</option>
+                            <option value="Thẻ ATM / Nội địa Napas">Thẻ ATM nội địa Napas</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small">Ghi chú giao dịch (tùy chọn)</label>
+                        <input type="text" name="note" class="form-control" placeholder="VD: Đóng học phí đợt 1..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary fw-semibold px-4">Xác nhận Thanh toán</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Thanh toán toàn bộ công nợ -->
+<div class="modal fade" id="payAllModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form asp-controller="Tuition" asp-action="PayAll" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title fw-bold">Thanh toán Toàn bộ Công nợ</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Bạn đang thanh toán toàn bộ <strong>@Model.UnpaidCount khoản chưa đóng</strong> của học kỳ <strong>@Model.Semester</strong>.
+                    </p>
+                    <div class="bg-light rounded p-3 mb-3 border d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Tổng số tiền thanh toán:</span>
+                        <span class="fw-bold text-danger fs-5">@FormatVnd(Model.RemainingAmount)</span>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small">Chọn phương thức thanh toán</label>
+                        <select name="paymentMethod" class="form-select">
+                            <option value="Chuyển khoản QR (VietQR)">Chuyển khoản nhanh VietQR / BIDV</option>
+                            <option value="Ví điện tử VNPay / MoMo">Ví điện tử VNPay / MoMo</option>
+                            <option value="Thẻ ATM / Nội địa Napas">Thẻ ATM nội địa Napas</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary fw-semibold px-4">Xác nhận Đóng toàn bộ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var modal = document.getElementById('payCourseModal');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (event) {
+                var btn = event.relatedTarget;
+                if (!btn) return;
+                document.getElementById('modalCourseId').value = btn.getAttribute('data-course-id') || '';
+                document.getElementById('modalCourseLabel').textContent =
+                    (btn.getAttribute('data-course-code') || '') + ' - ' + (btn.getAttribute('data-course-title') || '');
+                document.getElementById('modalCourseAmount').textContent = btn.getAttribute('data-course-amount') || '0 đ';
+            });
+        })();
+    </script>
+}

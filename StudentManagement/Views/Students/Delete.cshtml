@@ -1,0 +1,26 @@
+@model StudentManagement.Models.Student
+@{
+    ViewData["Title"] = "Xóa Sinh viên";
+}
+
+<h3>Xác nhận xóa Sinh viên</h3>
+<div class="alert alert-danger">
+    Bạn có chắc chắn muốn xóa sinh viên <strong>@Model.FullName (@Model.StudentCode)</strong>? Toàn bộ đăng ký học phần của sinh viên này cũng sẽ bị xóa.
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Mã sinh viên</dt>
+    <dd class="col-sm-9">@Model.StudentCode</dd>
+    <dt class="col-sm-3">Họ và tên</dt>
+    <dd class="col-sm-9">@Model.FullName</dd>
+    <dt class="col-sm-3">Chuyên ngành</dt>
+    <dd class="col-sm-9">@Model.Major</dd>
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">@Model.Email</dd>
+</dl>
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Xác nhận xóa</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+</form>

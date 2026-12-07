@@ -1,0 +1,24 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card border-danger shadow-sm text-center">
+            <div class="card-header bg-danger text-white fw-bold">
+                ⛔ 403 - Không có quyền truy cập (Access Denied)
+            </div>
+            <div class="card-body p-4">
+                <h4 class="text-danger fw-bold mb-3">Tài khoản của bạn không có quyền thực hiện thao tác này!</h4>
+                <p class="text-muted mb-4">
+                    Hệ thống phân quyền theo vai trò (RBAC):
+                    <br />• <strong>Admin</strong>: Toàn quyền Thêm/Sửa/Xóa Sinh viên, Giảng viên, Khóa học, Phân công &amp; Chấm điểm.
+                    <br />• <strong>Instructor</strong>: Xem danh sách và Cập nhật điểm học phần.
+                    <br />• <strong>Student</strong>: Xem danh sách và Ghi danh / Hủy đăng ký khóa học.
+                </p>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về Trang chủ</a>
+                <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary">Đổi tài khoản</a>
+            </div>
+        </div>
+    </div>
+</div>

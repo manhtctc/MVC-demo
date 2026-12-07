@@ -1,0 +1,83 @@
+@model StudentManagement.Models.Instructor
+@{
+    ViewData["Title"] = "Chi tiết Giảng viên";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Giảng viên: @Model.AcademicTitle @Model.FullName (@Model.InstructorCode)</h3>
+    <div>
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">Chỉnh sửa</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-light fw-bold">Thông tin Giảng viên</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Mã giảng viên</dt>
+                    <dd class="col-sm-7 fw-bold">@Model.InstructorCode</dd>
+
+                    <dt class="col-sm-5">Họ và tên</dt>
+                    <dd class="col-sm-7">@Model.FullName</dd>
+
+                    <dt class="col-sm-5">Học hàm / Học vị</dt>
+                    <dd class="col-sm-7">@Model.AcademicTitle</dd>
+
+                    <dt class="col-sm-5">Khoa / Bộ môn</dt>
+                    <dd class="col-sm-7">@Model.Department</dd>
+
+                    <dt class="col-sm-5">Email</dt>
+                    <dd class="col-sm-7">@Model.Email</dd>
+
+                    <dt class="col-sm-5">Số điện thoại</dt>
+                    <dd class="col-sm-7">@(Model.PhoneNumber ?? "Chưa cập nhật")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-light fw-bold">Các khóa học đang giảng dạy (@Model.Courses.Count)</div>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mã KH</th>
+                            <th>Tên khóa học</th>
+                            <th>Số tín chỉ</th>
+                            <th>Số SV đăng ký</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Courses.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Chưa được phân công khóa học nào.</td>
+                            </tr>
+                        }
+                        @foreach (var course in Model.Courses)
+                        {
+                            <tr>
+                                <td class="fw-bold">@course.CourseCode</td>
+                                <td>
+                                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">
+                                        @course.Title
+                                    </a>
+                                </td>
+                                <td>@course.Credits</td>
+                                <td><span class="badge bg-info text-dark">@course.Enrollments.Count sinh viên</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

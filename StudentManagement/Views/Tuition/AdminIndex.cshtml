@@ -1,0 +1,121 @@
+@model StudentManagement.Models.AdminTuitionOverviewViewModel
+@{
+    ViewData["Title"] = "Quản lý Học phí Sinh viên";
+    string FormatVnd(decimal amount) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "{0:N0} đ", amount);
+}
+
+<div class="pka-portal-wrap">
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">Phòng Tài chính - Kế toán &middot; @Model.Semester</div>
+            <h2 class="fw-bold mb-1">Quản lý Thu Học phí Toàn trường</h2>
+            <div class="small opacity-90">Đơn giá tín chỉ hiện hành: <strong>@FormatVnd(Model.FeePerCredit) / tín chỉ</strong></div>
+        </div>
+    </section>
+
+    <section class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div>
+                    <div class="tcm-kpi-label">Tổng dự thu học kỳ</div>
+                    <div class="tcm-kpi-value text-dark">@FormatVnd(Model.TotalExpected)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div>
+                    <div class="tcm-kpi-label">Đã thu thực tế</div>
+                    <div class="tcm-kpi-value text-success">@FormatVnd(Model.TotalCollected)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div>
+                    <div class="tcm-kpi-label">Công nợ còn phải thu</div>
+                    <div class="tcm-kpi-value text-danger">@FormatVnd(Model.TotalOutstanding)</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="pka-board-card">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Danh sách Công nợ Học phí theo Sinh viên</span>
+            <span class="badge bg-primary rounded-pill px-3">@Model.Rows.Count khoản thu</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Sinh viên</th>
+                        <th>Học phần</th>
+                        <th class="text-center">TC</th>
+                        <th class="text-end">Số tiền</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th class="text-end pe-4">Thao tác / In biên lai</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-bold text-dark">@row.StudentName</div>
+                                <div class="text-muted">@row.StudentCode</div>
+                            </td>
+                            <td>
+                                <span class="fw-semibold text-primary">@row.CourseCode</span> - @row.CourseTitle
+                            </td>
+                            <td class="text-center">@row.Credits</td>
+                            <td class="text-end fw-bold text-nowrap">@FormatVnd(row.Amount)</td>
+                            <td class="text-center text-nowrap">
+                                @if (row.PaymentStatus == TuitionStatus.Paid)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">✓ Đã thu</span>
+                                    <div class="text-muted" style="font-size:0.72rem;">@row.TransactionCode</div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">Chưa đóng</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4 text-nowrap">
+                                @if (row.PaymentStatus == TuitionStatus.Paid)
+                                {
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        @if (row.PaymentId.HasValue)
+                                        {
+                                            <a asp-controller="Tuition" asp-action="Receipt" asp-route-id="@row.PaymentId.Value" target="_blank"
+                                               class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                                                🖨️ In biên lai
+                                            </a>
+                                        }
+                                        <a asp-controller="Tuition" asp-action="Receipt" asp-route-studentId="@row.StudentId" target="_blank"
+                                           class="btn btn-sm btn-light border rounded-pill px-2 text-primary fw-semibold"
+                                           title="In biên lai tổng hợp toàn bộ khoản đã đóng của @row.StudentCode">
+                                            Tổng hợp SV
+                                        </a>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <form asp-action="ConfirmCashPayment" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="studentId" value="@row.StudentId" />
+                                        <input type="hidden" name="courseId" value="@row.CourseId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                                            Xác nhận đã thu
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

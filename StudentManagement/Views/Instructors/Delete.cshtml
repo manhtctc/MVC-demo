@@ -1,0 +1,26 @@
+@model StudentManagement.Models.Instructor
+@{
+    ViewData["Title"] = "Xóa Giảng viên";
+}
+
+<h3>Xác nhận xóa Giảng viên</h3>
+<div class="alert alert-danger">
+    Bạn có chắc chắn muốn xóa giảng viên <strong>@Model.AcademicTitle @Model.FullName (@Model.InstructorCode)</strong>? Các khóa học do giảng viên này phụ trách sẽ chuyển sang trạng thái chưa phân công giảng viên.
+</div>
+
+<dl class="row">
+    <dt class="col-sm-3">Mã giảng viên</dt>
+    <dd class="col-sm-9">@Model.InstructorCode</dd>
+    <dt class="col-sm-3">Họ và tên</dt>
+    <dd class="col-sm-9">@Model.FullName</dd>
+    <dt class="col-sm-3">Khoa / Bộ môn</dt>
+    <dd class="col-sm-9">@Model.Department</dd>
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">@Model.Email</dd>
+</dl>
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Xác nhận xóa</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+</form>

@@ -1,0 +1,423 @@
+@model StudentManagement.Models.AttendanceRecoveryManageViewModel
+@{
+    ViewData["Title"] = Model.IsAdmin
+        ? "Phê duyệt Khôi phục điểm danh (Admin)"
+        : "Xác nhận Khôi phục điểm danh (Giảng viên)";
+    int activeCount = Model.IsAdmin
+        ? (Model.WaitingAdminRows.Count + Model.WaitingInstructorRows.Count)
+        : Model.WaitingInstructorRows.Count;
+}
+
+<div class="adm-workspace">
+    <!-- 1. Đầu trang & Quy trình 3 bước phân quyền chuẩn -->
+    <div class="tch-sched-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small text-muted">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Tổng quan</a>
+                <span class="mx-2">/</span>
+                <span class="text-dark fw-semibold">Khôi phục điểm danh</span>
+            </div>
+            @if (Model.IsAdmin)
+            {
+                <a asp-controller="OnlineServices" asp-action="Manage" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    Quản lý 11 Dịch vụ trực tuyến khác &rarr;
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Courses" asp-action="TeachingSchedule" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    Xem Lịch giảng dạy tuần &rarr;
+                </a>
+            }
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+                <h1 class="tch-sched-title mb-1">
+                    @(Model.IsAdmin ? "PHÊ DUYỆT KHÔI PHỤC ĐIỂM DANH TOÀN TRƯỜNG" : "XÁC NHẬN KHÔI PHỤC ĐIỂM DANH LỚP PHỤ TRÁCH")
+                </h1>
+                <div class="small text-secondary">
+                    Người xử lý: <strong>@Model.CurrentActorName</strong> &middot;
+                    @(Model.IsAdmin
+                        ? "Kiểm tra xác nhận của Giảng viên và chốt khôi phục điểm danh trên lịch học sinh viên."
+                        : "Chỉ hiển thị đơn thuộc học phần bạn phụ trách. Sau khi bạn xác nhận, đơn sẽ chuyển lên Phòng Đào tạo (Admin) phê duyệt.")
+                </div>
+            </div>
+
+            <div class="tch-sched-metrics">
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-warning">@Model.WaitingInstructorRows.Count</span>
+                    <span class="tch-metric-lbl">Chờ GV xác nhận</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-primary">@Model.WaitingAdminRows.Count</span>
+                    <span class="tch-metric-lbl">Chờ Admin duyệt</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-success">@Model.ProcessedRows.Count</span>
+                    <span class="tch-metric-lbl">Đã hoàn tất</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sơ đồ luồng duyệt 3 vai trò -->
+        <div class="ar-flow-strip">
+            <div class="ar-flow-step">
+                <span class="ar-step-num">1</span>
+                <div>
+                    <div class="fw-bold small text-dark">Sinh viên gửi đơn</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Chọn môn, ngày vắng &amp; lý do</div>
+                </div>
+            </div>
+            <div class="ar-flow-arrow">&rarr;</div>
+            <div class="ar-flow-step @(!Model.IsAdmin ? "ar-flow-active" : "")">
+                <span class="ar-step-num">2</span>
+                <div>
+                    <div class="fw-bold small text-dark">Giảng viên xác nhận @(!Model.IsAdmin ? "(Vai trò của bạn)" : "")</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Kiểm tra SV có đi học thực tế</div>
+                </div>
+            </div>
+            <div class="ar-flow-arrow">&rarr;</div>
+            <div class="ar-flow-step @(Model.IsAdmin ? "ar-flow-active" : "")">
+                <span class="ar-step-num">3</span>
+                <div>
+                    <div class="fw-bold small text-dark">Phòng Đào tạo duyệt @(Model.IsAdmin ? "(Vai trò của bạn)" : "")</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Chốt Close &amp; cập nhật lịch học SV</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!Model.IsAdmin)
+    {
+        <!-- ==================== GIAO DIỆN GIẢNG VIÊN (BƯỚC 2) ==================== -->
+        <div class="adm-band">
+            <div class="adm-band-header">
+                <div>
+                    <div class="adm-band-title">Đơn đang chờ Bạn xác nhận có mặt</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Các đơn thuộc học phần bạn giảng dạy — xác nhận xong sẽ chuyển sang Phòng Đào tạo (Admin)</div>
+                </div>
+                <span class="badge bg-warning text-dark rounded-pill px-3">@Model.WaitingInstructorRows.Count đơn chờ</span>
+            </div>
+
+            @if (Model.WaitingInstructorRows.Count == 0)
+            {
+                <div class="px-4 py-4 text-center text-muted small">
+                    Hiện không có đơn khôi phục điểm danh nào đang chờ bạn xác nhận.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.WaitingInstructorRows)
+                    {
+                        var req = item.Request;
+                        <div class="list-group-item px-4 py-3">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-lg-7">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="badge bg-dark font-monospace">@req.OrderCode</span>
+                                        <span class="badge bg-primary rounded-pill">@item.StudentCode</span>
+                                        <strong class="text-dark">@item.StudentName</strong>
+                                        <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill">Chờ GV xác nhận</span>
+                                    </div>
+                                    <div class="small fw-semibold text-primary mb-1">
+                                        @item.CourseCode - @item.CourseTitle
+                                        @if (req.SessionDate.HasValue)
+                                        {
+                                            <span class="text-dark fw-normal"> &middot; Ngày <strong>@req.SessionDate.Value.ToString("dd/MM/yyyy")</strong> &middot; Slot @req.SlotIndex (@req.Room)</span>
+                                        }
+                                    </div>
+                                    <div class="small bg-light border rounded p-2 px-3">
+                                        <div><strong>Giải trình của SV:</strong> @req.Details</div>
+                                        @if (!string.IsNullOrWhiteSpace(req.AttachmentName))
+                                        {
+                                            <div class="text-primary mt-1"><strong>Minh chứng đính kèm:</strong> @req.AttachmentName</div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-5">
+                                    <form asp-action="InstructorConfirm" method="post" class="d-flex flex-column gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@req.Id" />
+                                        <input type="text" name="note" class="form-control form-control-sm"
+                                               placeholder="Ghi chú xác nhận của giảng viên (tùy chọn)..." />
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" name="confirm" value="true"
+                                                    class="btn btn-sm btn-primary fw-semibold rounded-pill flex-grow-1">
+                                                ✓ Xác nhận có mặt &rarr; Chuyển Admin
+                                            </button>
+                                            <button type="submit" name="confirm" value="false"
+                                                    class="btn btn-sm btn-outline-danger fw-semibold rounded-pill">
+                                                ✕ Từ chối
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Đơn Giảng viên đã xác nhận — đang chờ Admin chốt -->
+        <div class="adm-band">
+            <div class="adm-band-header">
+                <div>
+                    <div class="adm-band-title">Đã xác nhận — Chờ Phòng Đào tạo (Admin) phê duyệt</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Các đơn bạn đã xác nhận có mặt và đang chờ Admin chốt khôi phục điểm danh</div>
+                </div>
+                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3">@Model.WaitingAdminRows.Count đơn</span>
+            </div>
+
+            @if (Model.WaitingAdminRows.Count == 0)
+            {
+                <div class="px-4 py-3 text-muted small">Không có đơn nào đang chờ Phòng Đào tạo xử lý.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small adm-table">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Mã đơn</th>
+                                <th>Sinh viên</th>
+                                <th>Học phần &amp; Buổi học</th>
+                                <th>Trạng thái</th>
+                                <th class="pe-4">Thông báo luồng duyệt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.WaitingAdminRows)
+                            {
+                                var req = item.Request;
+                                <tr>
+                                    <td class="ps-4 fw-bold font-monospace text-primary">@req.OrderCode</td>
+                                    <td><strong>@item.StudentName</strong> <span class="text-muted">(@item.StudentCode)</span></td>
+                                    <td>@item.CourseCode &middot; @(req.SessionDate?.ToString("dd/MM/yyyy")) (Slot @req.SlotIndex)</td>
+                                    <td><span class="badge bg-info bg-opacity-25 text-dark rounded-pill px-3">Chờ Admin duyệt</span></td>
+                                    <td class="pe-4 text-muted">@req.NotificationMessage</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- ==================== GIAO DIỆN ADMIN / PHÒNG ĐÀO TẠO (BƯỚC 3) ==================== -->
+        <!-- Nhóm 1 (Ưu tiên): Đã có Giảng viên xác nhận -> Chờ Admin phê duyệt -->
+        <div class="adm-band">
+            <div class="adm-band-header">
+                <div>
+                    <div class="adm-band-title">Đã được Giảng viên xác nhận — Chờ Admin phê duyệt</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Ưu tiên phê duyệt để cập nhật trạng thái "Đã khôi phục" trên lịch học của sinh viên</div>
+                </div>
+                <span class="badge bg-primary rounded-pill px-3">@Model.WaitingAdminRows.Count đơn sẵn sàng duyệt</span>
+            </div>
+
+            @if (Model.WaitingAdminRows.Count == 0)
+            {
+                <div class="px-4 py-3 text-muted small">Hiện chưa có đơn nào ở trạng thái Giảng viên đã xác nhận chờ Admin phê duyệt.</div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.WaitingAdminRows)
+                    {
+                        var req = item.Request;
+                        <div class="list-group-item px-4 py-3 bg-primary bg-opacity-10 bg-gradient" style="--bs-bg-opacity: 0.04;">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-lg-7">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="badge bg-dark font-monospace">@req.OrderCode</span>
+                                        <span class="badge bg-primary rounded-pill">@item.StudentCode</span>
+                                        <strong class="text-dark">@item.StudentName</strong>
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill">✓ GV đã xác nhận</span>
+                                    </div>
+                                    <div class="small fw-semibold text-primary mb-1">
+                                        @item.CourseCode - @item.CourseTitle
+                                        <span class="text-muted fw-normal"> (GV: @item.InstructorName)</span>
+                                        @if (req.SessionDate.HasValue)
+                                        {
+                                            <span class="text-dark fw-normal"> &middot; Ngày <strong>@req.SessionDate.Value.ToString("dd/MM/yyyy")</strong> &middot; Slot @req.SlotIndex (@req.Room)</span>
+                                        }
+                                    </div>
+                                    <div class="small bg-white border rounded p-2 px-3">
+                                        <div class="text-success fw-semibold mb-1">@req.NotificationMessage</div>
+                                        <div class="text-secondary"><strong>Giải trình SV:</strong> @req.Details</div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-5">
+                                    <form asp-action="AdminApprove" method="post" class="d-flex flex-column gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@req.Id" />
+                                        <input type="text" name="note" class="form-control form-control-sm"
+                                               placeholder="Ghi chú phê duyệt của Phòng Đào tạo (tùy chọn)..." />
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" name="approve" value="true"
+                                                    class="btn btn-sm btn-success fw-semibold rounded-pill flex-grow-1">
+                                                ✓ Phê duyệt &amp; Khôi phục (Close)
+                                            </button>
+                                            <button type="submit" name="approve" value="false"
+                                                    class="btn btn-sm btn-outline-danger fw-semibold rounded-pill">
+                                                ✕ Từ chối
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Nhóm 2: Mới gửi — Đang chờ Giảng viên bộ môn xác nhận -->
+        <div class="adm-band">
+            <div class="adm-band-header">
+                <div>
+                    <div class="adm-band-title">Đơn mới gửi — Đang chờ Giảng viên bộ môn xác nhận</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Theo quy trình chuẩn Giảng viên xác nhận trước; Admin chỉ duyệt trực tiếp trong trường hợp khẩn cấp</div>
+                </div>
+                <span class="badge bg-warning text-dark rounded-pill px-3">@Model.WaitingInstructorRows.Count đơn</span>
+            </div>
+
+            @if (Model.WaitingInstructorRows.Count == 0)
+            {
+                <div class="px-4 py-3 text-muted small">Không có đơn nào đang chờ Giảng viên xác nhận.</div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.WaitingInstructorRows)
+                    {
+                        var req = item.Request;
+                        <div class="list-group-item px-4 py-3">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-lg-7">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="badge bg-dark font-monospace">@req.OrderCode</span>
+                                        <span class="badge bg-primary rounded-pill">@item.StudentCode</span>
+                                        <strong class="text-dark">@item.StudentName</strong>
+                                        <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill">Chờ GV: @item.InstructorName</span>
+                                    </div>
+                                    <div class="small fw-semibold text-primary mb-1">
+                                        @item.CourseCode - @item.CourseTitle
+                                        @if (req.SessionDate.HasValue)
+                                        {
+                                            <span class="text-dark fw-normal"> &middot; Ngày <strong>@req.SessionDate.Value.ToString("dd/MM/yyyy")</strong> &middot; Slot @req.SlotIndex (@req.Room)</span>
+                                        }
+                                    </div>
+                                    <div class="small bg-light border rounded p-2 px-3">
+                                        <strong>Giải trình SV:</strong> @req.Details
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-5">
+                                    <form asp-action="AdminApprove" method="post" class="d-flex flex-column gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="requestId" value="@req.Id" />
+                                        <input type="text" name="note" class="form-control form-control-sm"
+                                               placeholder="Ghi chú nếu Admin xử lý trực tiếp..." />
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" name="approve" value="true"
+                                                    class="btn btn-sm btn-outline-success fw-semibold rounded-pill flex-grow-1"
+                                                    onclick="return confirm('Đơn này chưa có xác nhận từ Giảng viên. Bạn chắc chắn muốn Admin phê duyệt trực tiếp?');">
+                                                Duyệt trực tiếp (Admin)
+                                            </button>
+                                            <button type="submit" name="approve" value="false"
+                                                    class="btn btn-sm btn-outline-danger fw-semibold rounded-pill">
+                                                ✕ Từ chối
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Lịch sử Khôi phục điểm danh đã hoàn tất (dùng chung cho cả Admin và Giảng viên) -->
+    <div class="adm-band border-bottom-0">
+        <div class="adm-band-header">
+            <div>
+                <div class="adm-band-title">Lịch sử Đơn Khôi phục điểm danh đã hoàn tất</div>
+                <div class="text-muted" style="font-size: 0.78rem;">Các đơn đã chốt khôi phục (Close), bị từ chối hoặc sinh viên tự hủy</div>
+            </div>
+            <span class="badge bg-light text-dark border rounded-pill px-3">@Model.ProcessedRows.Count đơn</span>
+        </div>
+
+        @if (Model.ProcessedRows.Count == 0)
+        {
+            <div class="px-4 py-3 text-muted small">Chưa có lịch sử đơn khôi phục điểm danh đã xử lý.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small adm-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã đơn</th>
+                            <th>Sinh viên</th>
+                            <th>Học phần &amp; Buổi học</th>
+                            @if (Model.IsAdmin)
+                            {
+                                <th>Giảng viên</th>
+                            }
+                            <th class="text-center">Kết quả</th>
+                            <th class="pe-4">Thông báo xử lý</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.ProcessedRows)
+                        {
+                            var req = item.Request;
+                            <tr>
+                                <td class="ps-4 fw-bold font-monospace text-primary text-nowrap">@req.OrderCode</td>
+                                <td>
+                                    <span class="fw-semibold text-dark">@item.StudentName</span>
+                                    <span class="text-muted">(@item.StudentCode)</span>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold text-dark">@item.CourseCode</span>
+                                    @if (req.SessionDate.HasValue)
+                                    {
+                                        <span class="text-muted"> &middot; @req.SessionDate.Value.ToString("dd/MM/yyyy") (Slot @req.SlotIndex)</span>
+                                    }
+                                </td>
+                                @if (Model.IsAdmin)
+                                {
+                                    <td class="text-muted">@item.InstructorName</td>
+                                }
+                                <td class="text-center text-nowrap">
+                                    @if (req.Status == OnlineServiceStatus.Closed)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">Đã khôi phục (Close)</span>
+                                    }
+                                    else if (req.Status == OnlineServiceStatus.Rejected)
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3">Từ chối</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3">Đã hủy</span>
+                                    }
+                                </td>
+                                <td class="pe-4 text-muted">@req.NotificationMessage</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,438 @@
+@model StudentManagement.Models.CourseAttendanceViewModel
+@{
+    ViewData["Title"] = Model.SelectedCourse != null
+        ? $"Điểm danh · {Model.SelectedCourse.CourseCode}"
+        : "Điểm danh Sinh viên";
+    var slotOptions = new[]
+    {
+        (Index: 1, Label: "Slot 1 (07:15 – 09:15)"),
+        (Index: 2, Label: "Slot 2 (09:25 – 11:25)"),
+        (Index: 3, Label: "Slot 3 (12:00 – 14:00)"),
+        (Index: 4, Label: "Slot 4 (14:10 – 16:10)"),
+        (Index: 5, Label: "Slot 5 (16:20 – 18:20)"),
+        (Index: 6, Label: "Slot 6 (18:30 – 20:30)")
+    };
+}
+
+<div class="adm-workspace">
+    <!-- 1. Tiêu đề & Chỉ số Điểm danh trực tiếp -->
+    <div class="tch-sched-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small text-muted">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Tổng quan</a>
+                <span class="mx-2">/</span>
+                <a asp-controller="Courses" asp-action="TeachingSchedule" class="text-decoration-none text-muted">Lịch giảng dạy</a>
+                <span class="mx-2">/</span>
+                <span class="text-dark fw-semibold">Điểm danh sinh viên</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (Model.SelectedCourse != null)
+                {
+                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.SelectedCourse.Id"
+                       class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        Chi tiết lớp &amp; Chấm điểm
+                    </a>
+                }
+                <a asp-controller="Courses" asp-action="TeachingSchedule"
+                   class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                    &larr; Lịch giảng dạy
+                </a>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <h1 class="tch-sched-title mb-1">
+                    @if (Model.SelectedCourse != null)
+                    {
+                        <span>ĐIỂM DANH LỚP [@Model.SelectedCourse.CourseCode] &middot; @Model.SelectedCourse.Title.ToUpperInvariant()</span>
+                    }
+                    else
+                    {
+                        <span>ĐIỂM DANH SINH VIÊN</span>
+                    }
+                </h1>
+                <div class="small text-secondary">
+                    Giảng viên: <strong>@Model.InstructorDisplayName</strong>
+                    @if (Model.SelectedCourse != null)
+                    {
+                        <span> &middot; Lớp <strong>@Model.ClassCode</strong> &middot; Phòng <strong>@Model.Room</strong> &middot; <strong>@Model.SlotTimeLabel</strong> ngày <strong>@Model.SessionDate.ToString("dd/MM/yyyy")</strong></span>
+                    }
+                </div>
+            </div>
+
+            <!-- 4 KPI chips cập nhật thời gian thực khi bấm chọn trạng thái -->
+            <div class="tch-sched-metrics">
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-dark" id="kpiTotal">@Model.TotalStudents</span>
+                    <span class="tch-metric-lbl">Sĩ số</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-success" id="kpiPresent">@Model.PresentCount</span>
+                    <span class="tch-metric-lbl">Có mặt</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-danger" id="kpiAbsent">@Model.AbsentCount</span>
+                    <span class="tch-metric-lbl">Vắng mặt</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-warning" id="kpiLateExcused">@Model.LateOrExcusedCount</span>
+                    <span class="tch-metric-lbl">Muộn / Phép</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Thanh chọn Lớp học phần, Ngày học & Ca học (Slot) -->
+    <div class="tch-sched-toolbar">
+        <form method="get" asp-action="Attendance" class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small fw-semibold text-secondary mb-0">Lớp HP:</label>
+            <select name="courseId" class="form-select form-select-sm tch-select-sm" style="min-width: 240px; width: auto;" onchange="this.form.submit()">
+                @foreach (var c in Model.AvailableCourses)
+                {
+                    if (Model.SelectedCourse != null && c.Id == Model.SelectedCourse.Id)
+                    {
+                        <option value="@c.Id" selected>[@c.CourseCode] @c.Title</option>
+                    }
+                    else
+                    {
+                        <option value="@c.Id">[@c.CourseCode] @c.Title</option>
+                    }
+                }
+            </select>
+
+            <label class="small fw-semibold text-secondary mb-0 ms-1">Ngày học:</label>
+            <input type="date" name="sessionDate" value="@Model.SessionDate.ToString("yyyy-MM-dd")"
+                   class="form-control form-control-sm tch-select-sm" style="width: 150px;" onchange="this.form.submit()" />
+
+            <label class="small fw-semibold text-secondary mb-0 ms-1">Ca học:</label>
+            <select name="slot" class="form-select form-select-sm tch-select-sm" style="min-width: 180px; width: auto;" onchange="this.form.submit()">
+                @foreach (var s in slotOptions)
+                {
+                    if (s.Index == Model.SlotIndex)
+                    {
+                        <option value="@s.Index" selected>@s.Label</option>
+                    }
+                    else
+                    {
+                        <option value="@s.Index">@s.Label</option>
+                    }
+                }
+            </select>
+
+            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                Tải buổi học
+            </button>
+        </form>
+
+        <div>
+            @if (Model.IsAlreadyTaken && Model.LastMarkedAt.HasValue)
+            {
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-2">
+                    ✓ Đã lưu điểm danh lúc @Model.LastMarkedAt.Value.ToString("HH:mm dd/MM") (@Model.LastMarkedBy)
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-2">
+                    ⏳ Buổi học này chưa lưu điểm danh
+                </span>
+            }
+        </div>
+    </div>
+
+    <!-- 2b. Nút chọn nhanh các ca dạy trong tuần của học phần -->
+    @if (Model.SelectedCourse != null && Model.WeeklyQuickPicks.Count > 0)
+    {
+        <div class="px-4 py-2 bg-light border-bottom d-flex flex-wrap align-items-center gap-2 small">
+            <span class="text-muted fw-semibold">Chọn nhanh lịch dạy tuần này:</span>
+            @foreach (var q in Model.WeeklyQuickPicks)
+            {
+                string btnCls = q.IsSelected
+                    ? "btn-primary text-white"
+                    : (q.IsTaken ? "btn-outline-success bg-white" : "btn-outline-secondary bg-white");
+                <a asp-action="Attendance"
+                   asp-route-courseId="@Model.SelectedCourse.Id"
+                   asp-route-sessionDate="@q.SessionDate.ToString("yyyy-MM-dd")"
+                   asp-route-slot="@q.SlotIndex"
+                   class="btn btn-sm @btnCls rounded-pill px-3 py-0 fw-semibold" style="font-size: 0.77rem;">
+                    @if (q.IsTaken)
+                    {
+                        <span>✓ </span>
+                    }
+                    @q.DayLabel (@q.SessionDate.ToString("dd/MM")) · Slot @q.SlotIndex (@q.Room)
+                </a>
+            }
+        </div>
+    }
+
+    <!-- 3. Bảng điểm danh từng sinh viên trong lớp -->
+    @if (Model.SelectedCourse == null)
+    {
+        <div class="p-4 text-center text-muted">
+            Chưa có lớp học phần nào được phân công cho tài khoản này.
+        </div>
+    }
+    else
+    {
+        <div class="adm-band">
+            @if (!Model.CanEditSelectedCourse)
+            {
+                <div class="alert alert-warning m-3 mb-0 small">
+                    <strong>Chế độ chỉ xem:</strong> Bạn đang xem danh sách điểm danh của học phần do giảng viên khác phụ trách.
+                </div>
+            }
+
+            <form asp-action="SaveAttendance" method="post" id="attendanceForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="CourseId" value="@Model.SelectedCourse.Id" />
+                <input type="hidden" name="SessionDate" value="@Model.SessionDate.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="SlotIndex" value="@Model.SlotIndex" />
+
+                <div class="adm-band-header flex-wrap gap-2">
+                    <div>
+                        <h2 id="roster-title" class="adm-band-title mb-1">Danh sách điểm danh <span class="roster-count">@Model.TotalStudents sinh viên</span></h2>
+                        <div class="text-muted" style="font-size: 0.78rem;">
+                            Sau khi lưu, kết quả sẽ hiển thị trên thời khóa biểu của sinh viên.
+                        </div>
+                    </div>
+
+                    @if (Model.CanEditSelectedCourse && Model.Students.Count > 0)
+                    {
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" id="btnMarkAllPresent">
+                                Tất cả có mặt
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold" id="btnMarkAllAbsent">
+                                Tất cả vắng
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold shadow-sm">
+                                Lưu điểm danh
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                @if (Model.Students.Count == 0)
+                {
+                    <div class="p-4 text-center text-muted small">
+                        Học phần <strong>@Model.SelectedCourse.CourseCode</strong> chưa có sinh viên nào được Admin duyệt đăng ký.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive" role="region" aria-labelledby="roster-title" tabindex="0">
+                        <table class="table table-bordered table-striped table-hover align-middle mb-0 small adm-table attendance-roster">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="text-center">STT</th>
+                                    <th scope="col">Mã SV</th>
+                                    <th scope="col">Sinh viên &amp; email</th>
+                                    <th scope="col" class="text-center">Chuyên cần đã lưu</th>
+                                    <th scope="col" class="text-center">Trạng thái điểm danh</th>
+                                    <th scope="col">Ghi chú</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < Model.Students.Count; i++)
+                                {
+                                    var st = Model.Students[i];
+                                    string initials = string.Join("", st.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+                                    string disabledAttr = Model.CanEditSelectedCourse ? "" : "disabled";
+                                    <tr>
+                                        <td class="text-center text-muted fw-semibold">@(i + 1)</td>
+                                        <td>
+                                            <span class="badge bg-primary bg-opacity-10 text-primary fw-bold px-2 py-1">@st.StudentCode</span>
+                                            <input type="hidden" name="Entries[@i].StudentId" value="@st.StudentId" />
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="adm-avatar-dot adm-avatar-stu">@initials</span>
+                                                <div>
+                                                    <a asp-controller="Students" asp-action="Details" asp-route-id="@st.StudentId"
+                                                       class="fw-semibold text-dark text-decoration-none">@st.FullName</a>
+                                                    <div class="roster-email text-muted">@st.Email</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            @if (st.TotalRecordedSessions == 0)
+                                            {
+                                                <span class="text-muted" style="font-size: 0.75rem;">Chưa có buổi lưu</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success bg-opacity-10 text-success">@st.TotalPresentSessions có mặt</span>
+                                                @if (st.TotalAbsentSessions > 0)
+                                                {
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger ms-1">@st.TotalAbsentSessions vắng</span>
+                                                }
+                                                @if (st.TotalLateOrExcusedSessions > 0)
+                                                {
+                                                    <span class="badge bg-warning bg-opacity-25 text-dark ms-1">@st.TotalLateOrExcusedSessions khác</span>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="btn-group btn-group-sm" role="group" aria-label="Điểm danh @st.StudentCode">
+                                                <input type="radio" class="btn-check js-att-radio" name="Entries[@i].Status"
+                                                       id="att_p_@i" value="@StudentManagement.Models.AttendanceRecordStatus.Present"
+                                                       @(st.Status == StudentManagement.Models.AttendanceRecordStatus.Present ? "checked" : "") @disabledAttr />
+                                                <label class="btn btn-outline-success fw-semibold px-2" for="att_p_@i">Có mặt</label>
+
+                                                <input type="radio" class="btn-check js-att-radio" name="Entries[@i].Status"
+                                                       id="att_a_@i" value="@StudentManagement.Models.AttendanceRecordStatus.Absent"
+                                                       @(st.Status == StudentManagement.Models.AttendanceRecordStatus.Absent ? "checked" : "") @disabledAttr />
+                                                <label class="btn btn-outline-danger fw-semibold px-2" for="att_a_@i">Vắng</label>
+
+                                                <input type="radio" class="btn-check js-att-radio" name="Entries[@i].Status"
+                                                       id="att_l_@i" value="@StudentManagement.Models.AttendanceRecordStatus.Late"
+                                                       @(st.Status == StudentManagement.Models.AttendanceRecordStatus.Late ? "checked" : "") @disabledAttr />
+                                                <label class="btn btn-outline-warning fw-semibold px-2" for="att_l_@i">Muộn</label>
+
+                                                <input type="radio" class="btn-check js-att-radio" name="Entries[@i].Status"
+                                                       id="att_e_@i" value="@StudentManagement.Models.AttendanceRecordStatus.Excused"
+                                                       @(st.Status == StudentManagement.Models.AttendanceRecordStatus.Excused ? "checked" : "") @disabledAttr />
+                                                <label class="btn btn-outline-info fw-semibold px-2" for="att_e_@i">Phép</label>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <input type="text" name="Entries[@i].Note" value="@st.Note"
+                                                   class="form-control form-control-sm"
+                                                   aria-label="Ghi chú cho @st.FullName" placeholder="Ghi chú tùy chọn"
+                                                   maxlength="200" @disabledAttr />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (Model.CanEditSelectedCourse)
+                    {
+                        <div class="px-4 py-3 bg-light border-top d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <label class="form-check-label d-inline-flex align-items-center gap-2 small text-dark" style="cursor:pointer;">
+                                <input type="checkbox" name="NotifyAbsentStudents" value="true" class="form-check-input mt-0" />
+                                <span>Tự động gửi thông báo (Cổng SV &amp; Gmail) cho các sinh viên bị đánh dấu <strong>Vắng mặt</strong></span>
+                            </label>
+                            <button type="submit" class="btn btn-success rounded-pill px-4 fw-semibold shadow-sm">
+                                Lưu điểm danh
+                            </button>
+                        </div>
+                    }
+                }
+            </form>
+        </div>
+
+        <!-- 4. Lịch sử các buổi đã điểm danh của lớp -->
+        <div class="adm-band border-bottom-0">
+            <div class="adm-band-header">
+                <div>
+                    <div class="adm-band-title">Lịch sử các buổi đã điểm danh · @Model.SelectedCourse.CourseCode (@Model.RecentSessions.Count buổi)</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">Bấm <strong>Xem / Sửa</strong> để mở lại và điều chỉnh điểm danh buổi học bất kỳ</div>
+                </div>
+            </div>
+
+            @if (Model.RecentSessions.Count == 0)
+            {
+                <div class="px-4 py-3 text-muted small">
+                    Chưa có buổi học nào được lưu điểm danh cho lớp <strong>@Model.SelectedCourse.CourseCode</strong>. Hãy chọn trạng thái ở bảng trên và bấm <strong>Lưu điểm danh buổi học</strong>.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small adm-table">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Ngày học</th>
+                                <th>Ca học</th>
+                                <th class="text-center">Có mặt</th>
+                                <th class="text-center">Vắng</th>
+                                <th class="text-center">Muộn / Phép</th>
+                                <th>Người điểm danh</th>
+                                <th class="text-end pe-4">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in Model.RecentSessions)
+                            {
+                                bool isCurrent = s.SessionDate.Date == Model.SessionDate.Date && s.SlotIndex == Model.SlotIndex;
+                                <tr class="@(isCurrent ? "table-primary bg-opacity-10" : "")">
+                                    <td class="ps-4 fw-bold text-dark text-nowrap">
+                                        @s.SessionDate.ToString("dd/MM/yyyy")
+                                        @if (isCurrent)
+                                        {
+                                            <span class="badge bg-primary rounded-pill ms-1" style="font-size: 0.66rem;">Đang mở</span>
+                                        }
+                                    </td>
+                                    <td class="text-nowrap">@s.SlotTimeLabel</td>
+                                    <td class="text-center"><span class="badge bg-success bg-opacity-10 text-success px-2">@s.PresentCount/@s.TotalCount</span></td>
+                                    <td class="text-center">
+                                        <span class="badge @(s.AbsentCount > 0 ? "bg-danger bg-opacity-10 text-danger" : "bg-light text-muted border") px-2">@s.AbsentCount</span>
+                                    </td>
+                                    <td class="text-center text-muted">@(s.LateCount + s.ExcusedCount)</td>
+                                    <td class="text-muted">
+                                        <span class="fw-medium text-dark">@s.MarkedBy</span>
+                                        <span class="ms-1" style="font-size: 0.72rem;">(@s.LastMarkedAt.ToString("HH:mm dd/MM"))</span>
+                                    </td>
+                                    <td class="text-end pe-4 text-nowrap">
+                                        <a asp-action="Attendance"
+                                           asp-route-courseId="@Model.SelectedCourse.Id"
+                                           asp-route-sessionDate="@s.SessionDate.ToString("yyyy-MM-dd")"
+                                           asp-route-slot="@s.SlotIndex"
+                                           class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fw-semibold">
+                                            Xem / Sửa
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var kpiPresent = document.getElementById('kpiPresent');
+            var kpiAbsent = document.getElementById('kpiAbsent');
+            var kpiLateExcused = document.getElementById('kpiLateExcused');
+
+            function updateAttendanceCounters() {
+                var p = 0, a = 0, le = 0;
+                document.querySelectorAll('.js-att-radio:checked').forEach(function (el) {
+                    if (el.value === 'Present') p++;
+                    else if (el.value === 'Absent') a++;
+                    else le++;
+                });
+                if (kpiPresent) kpiPresent.textContent = p;
+                if (kpiAbsent) kpiAbsent.textContent = a;
+                if (kpiLateExcused) kpiLateExcused.textContent = le;
+            }
+
+            document.querySelectorAll('.js-att-radio').forEach(function (el) {
+                el.addEventListener('change', updateAttendanceCounters);
+            });
+
+            document.getElementById('btnMarkAllPresent')?.addEventListener('click', function () {
+                document.querySelectorAll('.js-att-radio[value="Present"]').forEach(function (el) {
+                    if (!el.disabled) el.checked = true;
+                });
+                updateAttendanceCounters();
+            });
+
+            document.getElementById('btnMarkAllAbsent')?.addEventListener('click', function () {
+                document.querySelectorAll('.js-att-radio[value="Absent"]').forEach(function (el) {
+                    if (!el.disabled) el.checked = true;
+                });
+                updateAttendanceCounters();
+            });
+
+            updateAttendanceCounters();
+        })();
+    </script>
+}

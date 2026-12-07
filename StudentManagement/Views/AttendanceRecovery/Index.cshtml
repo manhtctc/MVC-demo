@@ -1,0 +1,386 @@
+@model StudentManagement.Models.StudentAttendanceRecoveryViewModel
+@{
+    ViewData["Title"] = "Khôi phục Điểm danh";
+    var studentCode = Model.CurrentStudent?.StudentCode ?? "SV";
+    var studentName = Model.CurrentStudent?.FullName ?? User.Identity?.Name ?? "Sinh viên";
+    string SlotLabel(int s) => s switch
+    {
+        1 => "Slot 1 (7:15 - 9:15)",
+        2 => "Slot 2 (9:25 - 11:25)",
+        3 => "Slot 3 (12:00 - 14:00)",
+        4 => "Slot 4 (14:10 - 16:10)",
+        5 => "Slot 5 (16:20 - 18:20)",
+        6 => "Slot 6 (18:30 - 20:30)",
+        _ => $"Slot {s}"
+    };
+}
+
+<div class="pka-portal-wrap">
+    <!-- Banner tiêu đề Khôi phục Điểm danh -->
+    <section class="pka-welcome-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small opacity-90 mb-1">Chuyên cần &amp; Khiếu nại Điểm danh &middot; @studentCode</div>
+            <h2 class="fw-bold mb-1" style="font-size: clamp(1.45rem, 2.2vw, 1.95rem);">
+                Điểm danh &amp; Khôi phục Điểm danh
+            </h2>
+            <div class="small opacity-90">
+                Sinh viên: <strong>@studentName</strong> &nbsp;|&nbsp; Quy định: Không vắng quá <strong>20%</strong> tổng số buổi của mỗi học phần.
+            </div>
+        </div>
+        <a asp-controller="Courses" asp-action="Index" class="btn btn-light text-primary fw-bold rounded-pill px-4 shadow-sm">
+            Xem Lịch học theo tuần &rarr;
+        </a>
+    </section>
+
+    <!-- 3 Thẻ thống kê chuyên cần -->
+    <section class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #fef2f2; color: #dc2626;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Số buổi Vắng hiện tại</div>
+                    <div class="tcm-kpi-value @(Model.TotalAbsent > 0 ? "text-danger" : "text-success")">@Model.TotalAbsent buổi</div>
+                    <div class="small text-muted">Tính trên @Model.CourseSummaries.Count học phần đang học</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #fffbeb; color: #d97706;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Đơn chờ xét duyệt</div>
+                    <div class="tcm-kpi-value text-warning">@Model.TotalPending đơn</div>
+                    <div class="small text-muted">Đang chờ Giảng viên / Admin duyệt</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="tcm-kpi-tile">
+                <div class="tcm-kpi-icon" style="background: #ecfdf5; color: #059669;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+                </div>
+                <div>
+                    <div class="tcm-kpi-label">Buổi đã khôi phục</div>
+                    <div class="tcm-kpi-value text-success">@Model.TotalRestored buổi</div>
+                    <div class="small text-muted">Đã cập nhật lại vào bảng điểm danh</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bảng tổng hợp chuyên cần theo từng học phần -->
+    <section class="pka-board-card mb-4">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Tình trạng Điểm danh theo Học phần</span>
+            <span class="small text-muted">Giới hạn cho phép vắng: <strong>&le; 20%</strong></span>
+        </div>
+
+        @if (Model.CourseSummaries.Count == 0)
+        {
+            <div class="p-4 text-center text-muted">Bạn chưa có học phần nào được duyệt trong học kỳ này.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr class="text-uppercase text-muted">
+                            <th class="ps-4">Mã HP</th>
+                            <th>Tên học phần &amp; Giảng viên</th>
+                            <th class="text-center">Đã điểm danh</th>
+                            <th class="text-center">Đã khôi phục</th>
+                            <th class="text-center">Vắng mặt</th>
+                            <th class="pe-4" style="min-width: 190px;">Tỷ lệ vắng (Tối đa 20%)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.CourseSummaries)
+                        {
+                            var barClass = item.AbsentPercent >= 15 ? "bg-danger" : (item.AbsentPercent >= 8 ? "bg-warning" : "bg-success");
+                            <tr>
+                                <td class="ps-4 fw-bold text-primary">@item.CourseCode</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@item.CourseTitle</div>
+                                    <div class="text-muted" style="font-size: 0.76rem;">GV: @item.InstructorName</div>
+                                </td>
+                                <td class="text-center fw-bold text-success">@item.AttendedCount</td>
+                                <td class="text-center fw-bold text-primary">@item.RestoredCount</td>
+                                <td class="text-center">
+                                    <span class="badge @(item.AbsentCount > 0 ? "bg-danger bg-opacity-10 text-danger" : "bg-success bg-opacity-10 text-success") rounded-pill px-3">
+                                        @item.AbsentCount buổi
+                                    </span>
+                                </td>
+                                <td class="pe-4">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="fw-semibold">@item.AbsentPercent.ToString("0.#")%</span>
+                                        <span class="text-muted">@item.AbsentCount / @item.TotalPlannedSessions buổi</span>
+                                    </div>
+                                    <div class="progress" style="height: 7px;">
+                                        <div class="progress-bar @barClass" role="progressbar" style="width: @Math.Min(100, item.AbsentPercent * 5)%"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <!-- Cột trái: Các buổi vắng cần khôi phục | Cột phải: Form gửi đơn khôi phục -->
+    <section class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="pka-board-card h-100">
+                <div class="pka-board-header">
+                    <div>
+                        <span class="pka-board-title">Các buổi Vắng &amp; Khôi phục gần đây</span>
+                        <div class="small text-muted">Bấm <strong>Chọn khôi phục</strong> để điền nhanh thông tin sang biểu mẫu</div>
+                    </div>
+                </div>
+
+                @if (Model.AbsentSessions.Count == 0)
+                {
+                    <div class="p-4 text-center text-muted small">
+                        Tuyệt vời! Bạn không có buổi vắng mặt nào trong thời gian gần đây.
+                    </div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var s in Model.AbsentSessions)
+                        {
+                            <div class="list-group-item px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="fw-bold text-dark">
+                                        <span class="text-primary">@s.CourseCode</span> &middot; @s.CourseTitle
+                                    </div>
+                                    <div class="small text-muted">
+                                        Ngày <strong>@s.SessionDate.ToString("dd/MM/yyyy")</strong> &middot; @s.SlotTimeLabel &middot; Phòng <strong>@s.Room</strong>
+                                    </div>
+                                </div>
+                                <div>
+                                    @if (s.State == "Restored")
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-2">
+                                            ✓ Đã khôi phục
+                                        </span>
+                                    }
+                                    else if (s.State == "PendingRecovery")
+                                    {
+                                        <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-2">
+                                            Đang chờ duyệt
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold js-pick-session"
+                                                data-course-id="@s.CourseId"
+                                                data-session-date="@s.SessionDate.ToString("yyyy-MM-dd")"
+                                                data-slot="@s.SlotIndex"
+                                                data-room="@s.Room">
+                                            Chọn khôi phục &rarr;
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="pka-board-card h-100 p-4">
+                <div class="pka-board-title mb-1">Gửi Đơn xin Khôi phục Điểm danh</div>
+                <p class="small text-muted mb-3">
+                    Điền đầy đủ thông tin buổi học bị ghi nhận vắng và lý do/minh chứng để Giảng viên hoặc Phòng Đào tạo kiểm tra khôi phục.
+                </p>
+
+                <form asp-controller="AttendanceRecovery" asp-action="Submit" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.CourseId" class="form-label small fw-semibold"></label>
+                        <select asp-for="Form.CourseId" id="recCourseId" class="form-select">
+                            @foreach (var c in Model.EnrolledCourses)
+                            {
+                                <option value="@c.Id">@c.CourseCode - @c.Title</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form.CourseId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-4">
+                            <label asp-for="Form.SessionDate" class="form-label small fw-semibold"></label>
+                            <input asp-for="Form.SessionDate" id="recSessionDate" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <span asp-validation-for="Form.SessionDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-4">
+                            <label asp-for="Form.SlotIndex" class="form-label small fw-semibold"></label>
+                            <select asp-for="Form.SlotIndex" id="recSlotIndex" class="form-select">
+                                @for (int slot = 1; slot <= 6; slot++)
+                                {
+                                    <option value="@slot">@SlotLabel(slot)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <label asp-for="Form.Room" class="form-label small fw-semibold"></label>
+                            <input asp-for="Form.Room" id="recRoom" class="form-control" placeholder="VD: Lab B204" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.ReasonCategory" class="form-label small fw-semibold"></label>
+                        <select asp-for="Form.ReasonCategory" class="form-select">
+                            <option value="Lỗi điểm danh / Có mặt thực tế">Lỗi điểm danh / Có mặt thực tế trên lớp</option>
+                            <option value="Ốm đau (Có giấy khám bệnh)">Nghỉ ốm có giấy xác nhận y tế</option>
+                            <option value="Tham gia hoạt động trường / Thi Olympic">Tham gia hoạt động trường / Kỳ thi học thuật</option>
+                            <option value="Lý do bất khả kháng">Lý do gia đình / bất khả kháng</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.ReasonDetail" class="form-label small fw-semibold"></label>
+                        <textarea asp-for="Form.ReasonDetail" rows="3" class="form-control"
+                                  placeholder="Mô tả rõ buổi học, thời gian có mặt, bài nộp thực hành hoặc lý do vắng có phép..."></textarea>
+                        <span asp-validation-for="Form.ReasonDetail" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.EvidenceNote" class="form-label small fw-semibold"></label>
+                        <input asp-for="Form.EvidenceNote" class="form-control"
+                               placeholder="VD: Ảnh check-in lớp, biên bản nộp bài LMS, giấy khám bệnh số..." />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold w-100">
+                        Gửi Yêu cầu Khôi phục Điểm danh
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Lịch sử Đơn khôi phục điểm danh của sinh viên -->
+    <section class="pka-board-card">
+        <div class="pka-board-header">
+            <span class="pka-board-title">Lịch sử Yêu cầu Khôi phục Điểm danh của bạn</span>
+            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3">@Model.Requests.Count đơn</span>
+        </div>
+
+        @if (Model.Requests.Count == 0)
+        {
+            <div class="p-4 text-center text-muted small">Bạn chưa gửi đơn khôi phục điểm danh nào.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Học phần &amp; Buổi học</th>
+                            <th>Lý do &amp; Giải trình</th>
+                            <th class="text-center">Trạng thái</th>
+                            <th>Phản hồi duyệt</th>
+                            <th class="pe-4 text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var req in Model.Requests)
+                        {
+                            Model.CourseLookup.TryGetValue(req.CourseId, out var c);
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold text-primary">@(c != null ? $"{c.CourseCode} - {c.Title}" : $"HP #{req.CourseId}")</div>
+                                    <div class="text-muted">Ngày @req.SessionDate.ToString("dd/MM/yyyy") &middot; Slot @req.SlotIndex &middot; @req.Room</div>
+                                </td>
+                                <td style="max-width: 320px;">
+                                    <div class="fw-semibold text-dark">@req.ReasonCategory</div>
+                                    <div class="text-muted">@req.ReasonDetail</div>
+                                    @if (!string.IsNullOrWhiteSpace(req.EvidenceNote))
+                                    {
+                                        <div class="text-primary" style="font-size: 0.74rem;">Minh chứng: @req.EvidenceNote</div>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    @if (req.Status == AttendanceRecoveryStatus.Approved)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-2">✓ Đã khôi phục</span>
+                                    }
+                                    else if (req.Status == AttendanceRecoveryStatus.Rejected)
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-2">Từ chối</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-2">Chờ duyệt</span>
+                                    }
+                                </td>
+                                <td style="max-width: 240px;">
+                                    @if (!string.IsNullOrWhiteSpace(req.ReviewerNote))
+                                    {
+                                        <div class="text-dark">@req.ReviewerNote</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">@(req.ReviewedAt?.ToString("dd/MM/yyyy HH:mm"))</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Đang chờ xử lý</span>
+                                    }
+                                </td>
+                                <td class="pe-4 text-end">
+                                    @if (req.Status == AttendanceRecoveryStatus.Pending)
+                                    {
+                                        <form asp-action="Cancel" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bạn có chắc muốn hủy đơn khôi phục điểm danh này?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="requestId" value="@req.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">Hủy đơn</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            document.querySelectorAll('.js-pick-session').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var courseSelect = document.getElementById('recCourseId');
+                    var dateInput = document.getElementById('recSessionDate');
+                    var slotSelect = document.getElementById('recSlotIndex');
+                    var roomInput = document.getElementById('recRoom');
+
+                    if (courseSelect) courseSelect.value = btn.getAttribute('data-course-id') || '';
+                    if (dateInput) dateInput.value = btn.getAttribute('data-session-date') || '';
+                    if (slotSelect) slotSelect.value = btn.getAttribute('data-slot') || '1';
+                    if (roomInput) roomInput.value = btn.getAttribute('data-room') || '';
+
+                    if (courseSelect) {
+                        courseSelect.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            });
+        })();
+    </script>
+}

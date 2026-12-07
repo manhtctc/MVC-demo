@@ -1,0 +1,414 @@
+@model StudentManagement.Models.OnlineServiceCatalogViewModel
+@{
+    ViewData["Title"] = "Danh sách các dịch vụ trực tuyến";
+}
+
+<div class="os-page">
+    <!-- Breadcrumb giống Cổng thông tin học thuật -->
+    <div class="os-breadcrumb d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">Cổng thông tin học thuật TCM.EDU</span>
+        </div>
+        <a asp-controller="OnlineServices" asp-action="History" class="os-top-link">
+            Xem lịch sử đăng ký &rarr;
+        </a>
+    </div>
+
+    <!-- Tiêu đề chính giữa -->
+    <h1 class="os-title">DANH SÁCH CÁC DỊCH VỤ TRỰC TUYẾN</h1>
+
+    <!-- Bảng 4 cột y hệt mẫu -->
+    <div class="os-table-wrap">
+        <table class="os-table">
+            <thead>
+                <tr>
+                    <th style="width: 72px;">STT</th>
+                    <th style="width: 34%;">DỊCH VỤ</th>
+                    <th>MÔ TẢ</th>
+                    <th style="width: 170px;">ĐĂNG KÝ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var svc in Model.Services)
+                {
+                    <tr>
+                        <td class="text-center fw-semibold">@svc.Order</td>
+                        <td class="text-center os-service-name">@svc.Name</td>
+                        <td class="text-center os-service-desc">@svc.Description</td>
+                        <td class="text-center">
+                            @if (svc.Code == "ATTENDANCE_RECOVERY")
+                            {
+                                <a asp-controller="OnlineServices" asp-action="AttendanceRecoveryForm"
+                                   class="os-btn-register text-decoration-none">
+                                    ĐĂNG KÝ
+                                </a>
+                            }
+                            else if (svc.Code == "STUDENT_CONFIRMATION")
+                            {
+                                <a asp-controller="OnlineServices" asp-action="StudentConfirmation"
+                                   class="os-btn-register text-decoration-none">
+                                    ĐĂNG KÝ
+                                </a>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="os-btn-register js-open-service"
+                                        data-code="@svc.Code"
+                                        data-name="@svc.Name"
+                                        data-desc="@svc.Description"
+                                        data-fee="@svc.BaseFee"
+                                        data-fee-per-credit="@svc.FeePerCredit.ToString().ToLowerInvariant()"
+                                        data-requires-course="@svc.RequiresCourse.ToString().ToLowerInvariant()"
+                                        data-is-attendance="@svc.IsAttendanceRecovery.ToString().ToLowerInvariant()"
+                                        data-supports-attachment="@svc.SupportsAttachment.ToString().ToLowerInvariant()">
+                                    ĐĂNG KÝ
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Phân trang góc dưới phải giống mẫu: Trước đây << >> Tiếp theo -->
+    <div class="os-pagination-right">
+        <a asp-action="Index" asp-route-page="@Math.Max(1, Model.CurrentPage - 1)"
+           class="os-page-link @(Model.CurrentPage <= 1 ? "disabled" : "")">Trước đây</a>
+        <a asp-action="Index" asp-route-page="1"
+           class="os-page-arrow @(Model.CurrentPage <= 1 ? "disabled" : "")">&laquo;</a>
+        <a asp-action="Index" asp-route-page="@Model.TotalPages"
+           class="os-page-arrow @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">&raquo;</a>
+        <a asp-action="Index" asp-route-page="@Math.Min(Model.TotalPages, Model.CurrentPage + 1)"
+           class="os-page-link @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">Tiếp theo</a>
+    </div>
+</div>
+
+<!-- Modal Đăng ký Dịch vụ trực tuyến thông minh (thích ứng theo đúng từng loại trong 12 dịch vụ) -->
+<div class="modal fade" id="onlineServiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <form asp-controller="OnlineServices" asp-action="Register" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ServiceCode" id="osServiceCode" />
+
+                <div class="modal-header text-white" style="background: #1d4ed8;">
+                    <div>
+                        <div class="small opacity-90">Đăng ký Dịch vụ trực tuyến &middot; TCM.EDU</div>
+                        <h5 class="modal-title fw-bold" id="osModalTitle">ĐĂNG KÝ DỊCH VỤ</h5>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <!-- Mô tả & Lệ phí -->
+                    <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="small text-dark" id="osModalDesc">Vui lòng điền đầy đủ thông tin yêu cầu bên dưới.</div>
+                        <span class="badge rounded-pill px-3 py-2 fs-6" id="osModalFeeBadge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                            Miễn phí (0 đ)
+                        </span>
+                    </div>
+
+                    <!-- Khối chọn nhanh buổi vắng (CHỈ hiện cho dịch vụ #1: ĐĂNG KÝ KHÔI PHỤC ĐIỂM DANH) -->
+                    <div id="osAttendanceSection" class="d-none mb-3">
+                        @if (Model.AbsentSessions.Count > 0)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-dark">Chọn nhanh buổi Vắng mặt từ Lịch học của bạn:</label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var ab in Model.AbsentSessions)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm @(ab.State == "PendingRecovery" ? "btn-outline-warning" : "btn-outline-danger") rounded-pill js-pick-absent"
+                                                data-course-id="@ab.CourseId"
+                                                data-date="@ab.SessionDate.ToString("yyyy-MM-dd")"
+                                                data-slot="@ab.SlotIndex"
+                                                data-room="@ab.Room"
+                                                @(ab.State == "PendingRecovery" ? "disabled" : "")>
+                                            @ab.CourseCode &middot; @ab.SessionDate.ToString("dd/MM/yyyy") &middot; Slot @ab.SlotIndex (@ab.Room)
+                                            @(ab.State == "PendingRecovery" ? " [Đang xử lý]" : "")
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Ngày học bị vắng <span class="text-danger">*</span></label>
+                                <input type="date" name="SessionDate" id="osSessionDate" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd")" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Ca học (Slot) <span class="text-danger">*</span></label>
+                                <select name="SlotIndex" id="osSlotIndex" class="form-select">
+                                    <option value="1">Slot 1 (7:15 - 9:15)</option>
+                                    <option value="2">Slot 2 (9:25 - 11:25)</option>
+                                    <option value="3">Slot 3 (12:00 - 14:00)</option>
+                                    <option value="4">Slot 4 (14:10 - 16:10)</option>
+                                    <option value="5">Slot 5 (16:20 - 18:20)</option>
+                                    <option value="6">Slot 6 (18:30 - 20:30)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Phòng học</label>
+                                <input type="text" name="Room" id="osRoom" class="form-control" placeholder="VD: Lab B204" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Khối chọn Học phần (cho các dịch vụ cần học phần: #1, #2, #6, #10, #11) -->
+                    <div id="osCourseSection" class="d-none mb-3">
+                        <label class="form-label small fw-semibold">Chọn Học phần <span class="text-danger">*</span></label>
+                        <select name="CourseId" id="osCourseId" class="form-select">
+                            <option value="">-- Chọn học phần --</option>
+                            @foreach (var c in (Model.EnrolledCourses.Count > 0 ? Model.EnrolledCourses : Model.AllCourses))
+                            {
+                                <option value="@c.Id" data-credits="@c.Credits">@c.CourseCode - @c.Title (@c.Credits tín chỉ)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Khối tùy chọn bổ sung theo từng loại dịch vụ (#3 Ngành mới, #4 Lý do thẻ, #5 Cơ sở, #7 Thông tin, #9 Mục đích...) -->
+                    <div id="osExtraOptionSection" class="d-none mb-3">
+                        <label class="form-label small fw-semibold" id="osExtraOptionLabel">Tùy chọn dịch vụ</label>
+                        <select name="ExtraOption" id="osExtraOption" class="form-select"></select>
+                    </div>
+
+                    <!-- Nút tải mẫu xác nhận (CHỈ hiện cho dịch vụ #9: ĐĂNG KÝ XÁC NHẬN SINH VIÊN) -->
+                    <div id="osTemplateDownloadBox" class="d-none mb-3">
+                        <div class="p-3 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="small">
+                                <strong>Bước 1:</strong> Tải mẫu đơn Xác nhận Sinh viên, điền đầy đủ thông tin sau đó đính kèm lên hệ thống.
+                            </div>
+                            <a asp-controller="OnlineServices" asp-action="DownloadConfirmationTemplate"
+                               class="btn btn-sm btn-outline-primary rounded-pill fw-semibold px-3">
+                                ⬇ Download mẫu xác nhận
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Nội dung chi tiết / Lý do -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nội dung yêu cầu / Lý do giải trình <span class="text-danger">*</span></label>
+                        <textarea name="Details" id="osDetails" rows="3" class="form-control" required minlength="5"
+                                  placeholder="Nhập chi tiết yêu cầu của bạn để Phòng Đào tạo tiếp nhận xử lý nhanh nhất..."></textarea>
+                    </div>
+
+                    <!-- Đính kèm minh chứng / tệp mẫu -->
+                    <div id="osAttachmentSection" class="row g-2 mb-0">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tải tệp đính kèm / Minh chứng (tối đa 5MB)</label>
+                            <input type="file" name="attachment" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Hoặc ghi chú minh chứng</label>
+                            <input type="text" name="EvidenceNote" class="form-control form-control-sm" placeholder="VD: Ảnh check-in lớp, biên bản nộp bài..." />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="os-btn-register px-4">Gửi Đăng ký</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var feePerCredit = @((long)Model.FeePerCredit);
+            var modalEl = document.getElementById('onlineServiceModal');
+            if (!modalEl) return;
+            var bsModal = new bootstrap.Modal(modalEl);
+
+            var extraOptionsMap = {
+                ATTENDANCE_RECOVERY: {
+                    label: 'Lý do khôi phục điểm danh',
+                    options: [
+                        'Lỗi điểm danh / Có mặt thực tế trên lớp',
+                        'Nghỉ ốm có giấy xác nhận y tế',
+                        'Tham gia hoạt động trường / Thi học thuật',
+                        'Lý do bất khả kháng'
+                    ]
+                },
+                CHANGE_MAJOR_V3: {
+                    label: 'Chọn Chuyên ngành muốn chuyển sang',
+                    options: [
+                        'Kỹ thuật Phần mềm (SE)',
+                        'Hệ thống Thông tin (IS)',
+                        'Trí tuệ Nhân tạo (AI)',
+                        'An toàn Thông tin (IA)',
+                        'Khoa học Máy tính (CS)'
+                    ]
+                },
+                REISSUE_CARD: {
+                    label: 'Lý do cấp lại thẻ sinh viên',
+                    options: [
+                        'Mất thẻ sinh viên',
+                        'Hỏng thẻ / Mờ ảnh / Mờ mã vạch'
+                    ]
+                },
+                CHANGE_CAMPUS_V2: {
+                    label: 'Chọn Cơ sở đào tạo muốn chuyển đến',
+                    options: [
+                        'Cơ sở Hà Nội',
+                        'Cơ sở TP. Hồ Chí Minh',
+                        'Cơ sở Đà Nẵng',
+                        'Cơ sở Cần Thơ'
+                    ]
+                },
+                UPDATE_INFO: {
+                    label: 'Thông tin cần thay đổi',
+                    options: [
+                        'Số điện thoại liên hệ',
+                        'Email cá nhân',
+                        'Họ tên / Ngày sinh theo CCCD',
+                        'Địa chỉ thường trú / Liên hệ gia đình'
+                    ]
+                },
+                WITHDRAWAL: {
+                    label: 'Học kỳ áp dụng thôi học',
+                    options: [
+                        'Học kỳ 1 năm học 2026-2027',
+                        'Học kỳ 2 năm học 2026-2027'
+                    ]
+                },
+                STUDENT_CONFIRMATION: {
+                    label: 'Mục đích xin giấy xác nhận sinh viên',
+                    options: [
+                        'Vay vốn sinh viên tại ngân hàng chính sách',
+                        'Xác nhận tạm hoãn Nghĩa vụ quân sự',
+                        'Hồ sơ thực tập / Xin việc làm',
+                        'Bổ sung hồ sơ Visa / Du học / Học bổng'
+                    ]
+                }
+            };
+
+            function formatVnd(n) {
+                return Number(n || 0).toLocaleString('vi-VN') + ' đ';
+            }
+
+            function updateFeeBadge(baseFee, isPerCredit) {
+                var badge = document.getElementById('osModalFeeBadge');
+                var courseSel = document.getElementById('osCourseId');
+                var fee = Number(baseFee || 0);
+                if (isPerCredit && courseSel && courseSel.selectedOptions.length > 0) {
+                    var cr = Number(courseSel.selectedOptions[0].getAttribute('data-credits') || 0);
+                    fee = cr > 0 ? cr * feePerCredit : feePerCredit * 3;
+                }
+                if (fee > 0) {
+                    badge.textContent = 'Lệ phí: ' + formatVnd(fee) + ' (Thanh toán qua Debtlist)';
+                    badge.style.background = '#fef2f2';
+                    badge.style.color = '#b91c1c';
+                    badge.style.borderColor = '#fca5a5';
+                } else {
+                    badge.textContent = 'Miễn phí (0 đ)';
+                    badge.style.background = '#ecfdf5';
+                    badge.style.color = '#047857';
+                    badge.style.borderColor = '#6ee7b7';
+                }
+            }
+
+            var currentBaseFee = 0;
+            var currentPerCredit = false;
+
+            function openServiceModal(btn) {
+                var code = btn.getAttribute('data-code') || '';
+                var name = btn.getAttribute('data-name') || '';
+                var desc = btn.getAttribute('data-desc') || '';
+                currentBaseFee = Number(btn.getAttribute('data-fee') || 0);
+                currentPerCredit = btn.getAttribute('data-fee-per-credit') === 'true';
+                var reqCourse = btn.getAttribute('data-requires-course') === 'true';
+                var isAtt = btn.getAttribute('data-is-attendance') === 'true';
+
+                document.getElementById('osServiceCode').value = code;
+                document.getElementById('osModalTitle').textContent = name;
+                document.getElementById('osModalDesc').textContent =
+                    desc ? desc : 'Điền đầy đủ thông tin bên dưới để gửi yêu cầu tới Phòng Đào tạo TCM.EDU.';
+
+                var attSec = document.getElementById('osAttendanceSection');
+                var courseSec = document.getElementById('osCourseSection');
+                var courseSel = document.getElementById('osCourseId');
+                var extraSec = document.getElementById('osExtraOptionSection');
+                var extraSel = document.getElementById('osExtraOption');
+                var tplBox = document.getElementById('osTemplateDownloadBox');
+
+                attSec.classList.toggle('d-none', !isAtt);
+                courseSec.classList.toggle('d-none', !reqCourse);
+                courseSel.required = reqCourse;
+                tplBox.classList.toggle('d-none', code !== 'STUDENT_CONFIRMATION');
+
+                if (extraOptionsMap[code]) {
+                    document.getElementById('osExtraOptionLabel').textContent = extraOptionsMap[code].label;
+                    extraSel.innerHTML = '';
+                    extraOptionsMap[code].options.forEach(function (opt) {
+                        var o = document.createElement('option');
+                        o.value = opt;
+                        o.textContent = opt;
+                        extraSel.appendChild(o);
+                    });
+                    extraSec.classList.remove('d-none');
+                } else {
+                    extraSel.innerHTML = '';
+                    extraSec.classList.add('d-none');
+                }
+
+                updateFeeBadge(currentBaseFee, currentPerCredit);
+                bsModal.show();
+            }
+
+            document.querySelectorAll('.js-open-service').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    openServiceModal(btn);
+                });
+            });
+
+            var courseSelectEl = document.getElementById('osCourseId');
+            if (courseSelectEl) {
+                courseSelectEl.addEventListener('change', function () {
+                    updateFeeBadge(currentBaseFee, currentPerCredit);
+                });
+            }
+
+            document.querySelectorAll('.js-pick-absent').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('osCourseId').value = btn.getAttribute('data-course-id') || '';
+                    document.getElementById('osSessionDate').value = btn.getAttribute('data-date') || '';
+                    document.getElementById('osSlotIndex').value = btn.getAttribute('data-slot') || '1';
+                    document.getElementById('osRoom').value = btn.getAttribute('data-room') || '';
+                });
+            });
+
+            // Tự động mở modal khi chuyển hướng từ link "Khôi phục" trên bảng Lịch học
+            var autoCode = '@(Model.AutoOpenServiceCode ?? "")';
+            if (autoCode) {
+                var targetBtn = document.querySelector('.js-open-service[data-code="' + autoCode + '"]');
+                if (targetBtn) {
+                    openServiceModal(targetBtn);
+                    @if (Model.PrefillCourseId.HasValue)
+                    {
+                        <text>document.getElementById('osCourseId').value = '@Model.PrefillCourseId.Value';</text>
+                    }
+                    @if (Model.PrefillSessionDate.HasValue)
+                    {
+                        <text>document.getElementById('osSessionDate').value = '@Model.PrefillSessionDate.Value.ToString("yyyy-MM-dd")';</text>
+                    }
+                    @if (Model.PrefillSlot.HasValue)
+                    {
+                        <text>document.getElementById('osSlotIndex').value = '@Model.PrefillSlot.Value';</text>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.PrefillRoom))
+                    {
+                        <text>document.getElementById('osRoom').value = '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(Model.PrefillRoom))';</text>
+                    }
+                }
+            }
+        })();
+    </script>
+}

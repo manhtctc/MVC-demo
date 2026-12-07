@@ -1,0 +1,348 @@
+@model StudentManagement.Models.AttendanceRecoveryPageViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Khôi phục điểm danh";
+    var majorName = Model.CurrentStudent?.Major ?? "Công nghệ Thông tin";
+    string FormatBalance(decimal bal) => string.Format(new System.Globalization.CultureInfo("vi-VN"), "VND {0:N0} đ", bal);
+    var optionsJson = JsonSerializer.Serialize(Model.CourseOptions, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
+}
+
+<div class="os-page">
+    <!-- Breadcrumb giống Cổng thông tin học thuật -->
+    <div class="os-breadcrumb d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Home</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">TCM.EDU Academic Portal</span>
+        </div>
+        <a asp-controller="OnlineServices" asp-action="Index" class="os-top-link">
+            &larr; Danh sách dịch vụ trực tuyến
+        </a>
+    </div>
+
+    <!-- Tiêu đề & Hướng dẫn chính giữa y hệt mẫu -->
+    <div class="text-center mb-4">
+        <h1 class="os-title mb-2">KHÔI PHỤC ĐIỂM DANH</h1>
+        <p class="os-confirm-subtitle mx-auto">
+            YOU ARE REQUIRED TO FULFILL BLANK BOXES BELOW TO FINISH YOUR REQUEST AND ATTACH SUPPORTING DOCUMENTS (IF ANY) BEFORE SUBMITTING THIS FORM
+        </p>
+    </div>
+
+    <!-- Dải 5 cột thông tin sinh viên & kỳ đợt dịch vụ -->
+    <div class="os-confirm-meta-grid mb-4">
+        <div class="os-meta-col">
+            <div class="os-meta-label">DỊCH VỤ</div>
+            <div class="os-meta-pill-primary">Khôi phục điểm danh</div>
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">KỲ ĐỢT DỊCH VỤ:</div>
+            <input type="text" class="os-meta-readonly" value="@Model.ServicePeriod" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">TRẠNG THÁI SINH VIÊN</div>
+            <input type="text" class="os-meta-readonly" value="@Model.StudentStatusLabel" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">SỐ DƯ</div>
+            <input type="text" class="os-meta-readonly" value="@FormatBalance(Model.AccountBalance)" readonly />
+        </div>
+        <div class="os-meta-col">
+            <div class="os-meta-label">NGÀNH HỌC</div>
+            <input type="text" class="os-meta-readonly" value="@majorName" readonly />
+        </div>
+    </div>
+
+    <!-- Biểu mẫu bảng 2 cột bo góc y hệt 3 ảnh mẫu -->
+    <form asp-controller="OnlineServices" asp-action="SubmitAttendanceRecovery" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger small mb-3"></div>
+
+        <div class="os-confirm-card">
+            <table class="os-confirm-table">
+                <tbody>
+                    <!-- 1. Môn xin điểm danh (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Môn xin điểm danh (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.CourseId" id="arCourseSelect" class="form-select os-confirm-control" required>
+                                <option value="">-- Chọn môn xin điểm danh --</option>
+                                @foreach (var opt in Model.CourseOptions)
+                                {
+                                    <option value="@opt.CourseId">@opt.CourseCode - @opt.CourseTitle</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Form.CourseId" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 2. Lớp xin điểm danh (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Lớp xin điểm danh (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.ClassCode" id="arClassSelect" class="form-select os-confirm-readonly" required>
+                                <option value=""></option>
+                            </select>
+                            <span asp-validation-for="Form.ClassCode" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 3. Ngày xin điểm danh (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Ngày xin điểm danh (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.SessionDate" id="arDateSelect" class="form-select os-confirm-readonly" required>
+                                <option value=""></option>
+                            </select>
+                            <span asp-validation-for="Form.SessionDate" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 4. Slot xin điểm danh (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Slot xin điểm danh (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.SlotIndex" id="arSlotSelect" class="form-select os-confirm-control" required>
+                                <option value="">-- Chọn slot --</option>
+                                <option value="1">Slot 1 (7:15 - 9:15)</option>
+                                <option value="2">Slot 2 (9:25 - 11:25)</option>
+                                <option value="3">Slot 3 (12:00 - 14:00)</option>
+                                <option value="4">Slot 4 (14:10 - 16:10)</option>
+                                <option value="5">Slot 5 (16:20 - 18:20)</option>
+                                <option value="6">Slot 6 (18:30 - 20:30)</option>
+                            </select>
+                            <span asp-validation-for="Form.SlotIndex" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 5. Account Giảng viên (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Account Giảng viên (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.InstructorAccount" id="arInstAccSelect" class="form-select os-confirm-readonly" required>
+                                <option value=""></option>
+                            </select>
+                            <span asp-validation-for="Form.InstructorAccount" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 6. Tên Giảng viên (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Tên Giảng viên (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <select asp-for="Form.InstructorName" id="arInstNameSelect" class="form-select os-confirm-readonly" required>
+                                <option value=""></option>
+                            </select>
+                            <span asp-validation-for="Form.InstructorName" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 7. Số điện thoại (*) -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Số điện thoại (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <input asp-for="Form.PhoneNumber" type="tel" class="form-control os-confirm-control" placeholder="Nhập số điện thoại liên hệ..." required />
+                            <span asp-validation-for="Form.PhoneNumber" class="text-danger small"></span>
+                        </td>
+                    </tr>
+
+                    <!-- 8. Lý do (*) + 0 / 500 ký tự -->
+                    <tr>
+                        <td class="os-confirm-label-col align-top pt-4">
+                            <span class="os-bullet"></span>Lý do (*)
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <textarea asp-for="Form.Reason"
+                                      id="arReasonTextarea"
+                                      rows="4"
+                                      maxlength="500"
+                                      class="form-control os-confirm-control"
+                                      placeholder="Vui lòng ghi rõ yêu cầu cần xử lý"
+                                      required></textarea>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <span asp-validation-for="Form.Reason" class="text-danger small"></span>
+                                <span class="text-muted small" id="arCharCounter">0 / 500 ký tự</span>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 9. Phí dịch vụ -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Phí dịch vụ
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <input type="text" class="form-control os-confirm-readonly" value="0" readonly />
+                        </td>
+                    </tr>
+
+                    <!-- 10. Tài liệu đính kèm -->
+                    <tr>
+                        <td class="os-confirm-label-col">
+                            <span class="os-bullet"></span>Tài liệu đính kèm
+                        </td>
+                        <td class="os-confirm-input-col">
+                            <div class="os-file-picker">
+                                <input type="file" name="attachment" id="arFileInput" class="d-none" />
+                                <input type="text" id="arFileName" class="form-control os-file-display" value="Choose file" readonly />
+                                <button type="button" id="arBrowseBtn" class="os-file-browse-btn">Browse</button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 11. Lưu ý (đúng 2 dòng chuẩn như ảnh mẫu) -->
+                    <tr>
+                        <td class="os-confirm-label-col"></td>
+                        <td class="os-confirm-input-col">
+                            <div class="os-legal-note">
+                                <div class="fw-semibold mb-1">Lưu ý:</div>
+                                <div>1. Sinh viên chỉ được đăng ký 1 lần/ môn/ kỳ trong vòng 2 ngày kể từ khi không được điểm danh.</div>
+                                <div>2. Khi đăng ký dịch vụ thành công, bạn vui lòng nhắc giảng viên xác nhận để phòng đào tạo xử lý tiếp.</div>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- 12. Nút SUBMIT -->
+                    <tr class="os-confirm-footer-row">
+                        <td class="os-confirm-label-col"></td>
+                        <td class="os-confirm-input-col text-end">
+                            <button type="submit" class="os-btn-submit">SUBMIT</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var courseData = @Html.Raw(optionsJson);
+            var prefillDate = '@(Model.Form.SessionDate ?? "")';
+            var prefillSlot = '@Model.Form.SlotIndex';
+
+            var courseSel = document.getElementById('arCourseSelect');
+            var classSel = document.getElementById('arClassSelect');
+            var dateSel = document.getElementById('arDateSelect');
+            var slotSel = document.getElementById('arSlotSelect');
+            var accSel = document.getElementById('arInstAccSelect');
+            var nameSel = document.getElementById('arInstNameSelect');
+
+            function setSingleOption(sel, value, label) {
+                sel.innerHTML = '';
+                var o = document.createElement('option');
+                o.value = value || '';
+                o.textContent = label || '';
+                sel.appendChild(o);
+            }
+
+            function populateForCourse(courseId, keepPrefill) {
+                var found = courseData.find(function (c) { return String(c.courseId) === String(courseId); });
+                if (!found) {
+                    setSingleOption(classSel, '', '');
+                    setSingleOption(dateSel, '', '');
+                    setSingleOption(accSel, '', '');
+                    setSingleOption(nameSel, '', '');
+                    slotSel.value = '';
+                    return;
+                }
+
+                setSingleOption(classSel, found.classCode, found.classCode);
+                setSingleOption(accSel, found.instructorAccount, found.instructorAccount);
+                setSingleOption(nameSel, found.instructorName, found.instructorName);
+
+                dateSel.innerHTML = '';
+                if (found.dates && found.dates.length > 0) {
+                    found.dates.forEach(function (d) {
+                        var o = document.createElement('option');
+                        o.value = d.isoDate;
+                        o.textContent = d.label;
+                        o.setAttribute('data-slot', d.defaultSlot);
+                        dateSel.appendChild(o);
+                    });
+
+                    if (keepPrefill && prefillDate) {
+                        var hasMatch = Array.prototype.some.call(dateSel.options, function (o) { return o.value === prefillDate; });
+                        if (hasMatch) {
+                            dateSel.value = prefillDate;
+                        }
+                    }
+
+                    var activeOpt = dateSel.options[dateSel.selectedIndex];
+                    if (keepPrefill && prefillSlot && Number(prefillSlot) >= 1 && Number(prefillSlot) <= 6) {
+                        slotSel.value = prefillSlot;
+                    } else if (activeOpt) {
+                        slotSel.value = activeOpt.getAttribute('data-slot') || '1';
+                    }
+                } else {
+                    var today = new Date();
+                    today.setDate(today.getDate() - 1);
+                    var iso = today.toISOString().slice(0, 10);
+                    setSingleOption(dateSel, iso, iso);
+                    slotSel.value = '1';
+                }
+            }
+
+            if (courseSel) {
+                courseSel.addEventListener('change', function () {
+                    populateForCourse(courseSel.value, false);
+                });
+                if (courseSel.value) {
+                    populateForCourse(courseSel.value, true);
+                }
+            }
+
+            if (dateSel && slotSel) {
+                dateSel.addEventListener('change', function () {
+                    var opt = dateSel.options[dateSel.selectedIndex];
+                    if (opt && opt.getAttribute('data-slot')) {
+                        slotSel.value = opt.getAttribute('data-slot');
+                    }
+                });
+            }
+
+            // Đếm ký tự Lý do (0 / 500 ký tự)
+            var reason = document.getElementById('arReasonTextarea');
+            var counter = document.getElementById('arCharCounter');
+            if (reason && counter) {
+                function syncCount() {
+                    counter.textContent = (reason.value ? reason.value.length : 0) + ' / 500 ký tự';
+                }
+                reason.addEventListener('input', syncCount);
+                syncCount();
+            }
+
+            // Chọn file đính kèm
+            var fileInput = document.getElementById('arFileInput');
+            var fileName = document.getElementById('arFileName');
+            var browseBtn = document.getElementById('arBrowseBtn');
+            if (fileInput && fileName && browseBtn) {
+                browseBtn.addEventListener('click', function () { fileInput.click(); });
+                fileName.addEventListener('click', function () { fileInput.click(); });
+                fileInput.addEventListener('change', function () {
+                    fileName.value = (fileInput.files && fileInput.files.length > 0)
+                        ? fileInput.files[0].name
+                        : 'Choose file';
+                });
+            }
+        })();
+    </script>
+}

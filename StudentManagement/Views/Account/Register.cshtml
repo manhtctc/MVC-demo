@@ -1,0 +1,68 @@
+@model StudentManagement.Models.RegisterRequest
+@{
+    ViewData["Title"] = "Đăng ký tài khoản";
+    ViewData["FullBleedPublic"] = true;
+}
+
+<main class="portal-login">
+    <section class="portal-login-form" aria-labelledby="register-heading">
+        <div class="portal-login-content">
+            <a asp-controller="Home" asp-action="Index" class="portal-login-brand" aria-label="TCM.EDU University – Trang chủ">
+                <img src="~/images/brand-cap.png" width="50" height="50" alt="" />
+                <span>TCM.EDU<small>University</small></span>
+            </a>
+
+            <h1 id="register-heading">Tạo tài khoản</h1>
+            <p class="portal-register">Đã có tài khoản TCM.EDU? <a asp-action="Login">Đăng nhập</a></p>
+
+            <form asp-action="Register" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+                <div class="portal-register-grid">
+                    <div class="portal-field">
+                        <label asp-for="FullName"></label>
+                        <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="Họ và tên của bạn" aria-describedby="fullNameError" />
+                        <span asp-validation-for="FullName" id="fullNameError" class="text-danger small"></span>
+                    </div>
+                    <div class="portal-field">
+                        <label asp-for="Email"></label>
+                        <input asp-for="Email" class="form-control" type="email" autocomplete="email" placeholder="ban@example.com" aria-describedby="emailError" />
+                        <span asp-validation-for="Email" id="emailError" class="text-danger small"></span>
+                    </div>
+                    <div class="portal-field">
+                        <label asp-for="Username"></label>
+                        <input asp-for="Username" class="form-control" autocomplete="username" placeholder="Ví dụ: sv2026" aria-describedby="usernameError" />
+                        <span asp-validation-for="Username" id="usernameError" class="text-danger small"></span>
+                    </div>
+                    <div class="portal-field">
+                        <label asp-for="Role">Vai trò</label>
+                        <select asp-for="Role" class="form-select" aria-describedby="roleError">
+                            <option value="Student">Sinh viên</option>
+                            <option value="Instructor">Giảng viên</option>
+                            <option value="Admin">Quản trị viên</option>
+                        </select>
+                        <span asp-validation-for="Role" id="roleError" class="text-danger small"></span>
+                    </div>
+                    <div class="portal-field">
+                        <label asp-for="Password"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="Ít nhất 6 ký tự" aria-describedby="passwordError" />
+                        <span asp-validation-for="Password" id="passwordError" class="text-danger small"></span>
+                    </div>
+                    <div class="portal-field">
+                        <label asp-for="ConfirmPassword"></label>
+                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" placeholder="Nhập lại mật khẩu" aria-describedby="confirmPasswordError" />
+                        <span asp-validation-for="ConfirmPassword" id="confirmPasswordError" class="text-danger small"></span>
+                    </div>
+                </div>
+                <button type="submit" class="portal-submit">Tạo tài khoản</button>
+            </form>
+            <a asp-controller="Home" asp-action="Index" class="portal-home-link d-inline-block mt-3"><span aria-hidden="true">←</span> Về trang chủ</a>
+        </div>
+    </section>
+    <aside class="portal-login-art" aria-label="Academic Portal">
+        <h2 lang="en">Academic Portal</h2>
+    </aside>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,299 @@
+@model StudentManagement.Models.InstructorTeachingScheduleViewModel
+@{
+    ViewData["Title"] = "Lịch giảng dạy theo tuần";
+    var weekDays = new[]
+    {
+        (Day: DayOfWeek.Monday, Label: "Thứ 2", Offset: 0),
+        (Day: DayOfWeek.Tuesday, Label: "Thứ 3", Offset: 1),
+        (Day: DayOfWeek.Wednesday, Label: "Thứ 4", Offset: 2),
+        (Day: DayOfWeek.Thursday, Label: "Thứ 5", Offset: 3),
+        (Day: DayOfWeek.Friday, Label: "Thứ 6", Offset: 4),
+        (Day: DayOfWeek.Saturday, Label: "Thứ 7", Offset: 5),
+        (Day: DayOfWeek.Sunday, Label: "Chủ nhật", Offset: 6)
+    };
+    var timeSlots = new[]
+    {
+        (Index: 1, Label: "Slot 1", Hours: "07:15 – 09:15"),
+        (Index: 2, Label: "Slot 2", Hours: "09:25 – 11:25"),
+        (Index: 3, Label: "Slot 3", Hours: "12:00 – 14:00"),
+        (Index: 4, Label: "Slot 4", Hours: "14:10 – 16:10"),
+        (Index: 5, Label: "Slot 5", Hours: "16:20 – 18:20"),
+        (Index: 6, Label: "Slot 6", Hours: "18:30 – 20:30")
+    };
+}
+
+<div class="adm-workspace">
+    <!-- 1. Thanh Tiêu đề & Chỉ số tóm tắt liền mạch -->
+    <div class="tch-sched-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small text-muted">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Tổng quan</a>
+                <span class="mx-2">/</span>
+                <span class="text-dark fw-semibold">Lịch giảng dạy theo tuần</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-controller="Courses" asp-action="Attendance" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold shadow-sm">
+                    ✓ Điểm danh sinh viên
+                </a>
+                <a asp-controller="AttendanceRecovery" asp-action="Index" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    Đơn khôi phục điểm danh
+                    @if (Model.PendingRecoveryCount > 0)
+                    {
+                        <span class="badge bg-warning text-dark rounded-pill ms-1">@Model.PendingRecoveryCount</span>
+                    }
+                </a>
+                <a asp-controller="Courses" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                    Danh sách lớp &amp; Chấm điểm &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+            <div>
+                <h1 class="tch-sched-title mb-1">
+                    LỊCH GIẢNG DẠY &middot; @Model.InstructorDisplayName.ToUpperInvariant()
+                </h1>
+                <div class="small text-secondary">
+                    Mã GV: <strong>@Model.InstructorCode</strong>
+                    @if (!string.IsNullOrWhiteSpace(Model.Department))
+                    {
+                        <span> &middot; @Model.Department</span>
+                    }
+                    <span> &middot; Học kỳ <strong>@Model.CurrentSemester</strong></span>
+                </div>
+            </div>
+
+            <!-- Thanh chỉ số gọn trong cùng 1 hàng -->
+            <div class="tch-sched-metrics">
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-primary">@Model.TotalAssignedCourses</span>
+                    <span class="tch-metric-lbl">Môn dạy</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-success">@Model.TotalWeeklySlots</span>
+                    <span class="tch-metric-lbl">Ca / tuần</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val text-dark">@Model.TotalApprovedStudents</span>
+                    <span class="tch-metric-lbl">Sinh viên</span>
+                </div>
+                <div class="tch-metric-chip">
+                    <span class="tch-metric-val @(Model.UngradedCount > 0 ? "text-danger" : "text-success")">@Model.UngradedCount</span>
+                    <span class="tch-metric-lbl">Chờ chấm</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Thanh điều hướng Tuần & Bộ lọc Năm/Tuần -->
+    <div class="tch-sched-toolbar">
+        <form method="get" asp-action="TeachingSchedule" class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small fw-semibold text-secondary mb-0">Năm:</label>
+            <select name="year" class="form-select form-select-sm tch-select-sm" style="width: 96px;" onchange="this.form.submit()">
+                @foreach (var y in Model.AvailableYears)
+                {
+                    if (y == Model.SelectedYear)
+                    {
+                        <option value="@y" selected>@y</option>
+                    }
+                    else
+                    {
+                        <option value="@y">@y</option>
+                    }
+                }
+            </select>
+
+            <label class="small fw-semibold text-secondary mb-0 ms-2">Tuần:</label>
+            <select name="week" class="form-select form-select-sm tch-select-sm" style="min-width: 225px; width: auto;" onchange="this.form.submit()">
+                @foreach (var w in Model.AvailableWeeks)
+                {
+                    if (w.WeekNumber == Model.SelectedWeek)
+                    {
+                        <option value="@w.WeekNumber" selected>@w.Label</option>
+                    }
+                    else
+                    {
+                        <option value="@w.WeekNumber">@w.Label</option>
+                    }
+                }
+            </select>
+        </form>
+
+        <div class="d-flex align-items-center gap-2">
+            <a asp-action="TeachingSchedule" asp-route-year="@Model.PrevWeekYear" asp-route-week="@Model.PrevWeek"
+               class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                &larr; Tuần trước
+            </a>
+            <a asp-action="TeachingSchedule" asp-route-year="@Model.CurrentWeekYear" asp-route-week="@Model.CurrentWeekNumber"
+               class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                Tuần hiện tại
+            </a>
+            <a asp-action="TeachingSchedule" asp-route-year="@Model.NextWeekYear" asp-route-week="@Model.NextWeek"
+               class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                Tuần sau &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- 3. Bảng Thời khóa biểu giảng dạy (Thứ 2 -> Chủ nhật x Slot 1 -> Slot 6) -->
+    <div class="table-responsive">
+        <table class="tch-timetable">
+            <thead>
+                <tr>
+                    <th class="tch-slot-head">CA / GIỜ DẠY</th>
+                    @foreach (var d in weekDays)
+                    {
+                        var dayDate = Model.WeekStart.AddDays(d.Offset);
+                        bool isToday = dayDate.Date == DateTime.Today;
+                        <th class="@(isToday ? "tch-today-col" : "")">
+                            <div class="tch-day-name">@d.Label</div>
+                            <div class="tch-day-date">@dayDate.ToString("dd/MM")</div>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var slot in timeSlots)
+                {
+                    <tr>
+                        <td class="tch-slot-col">
+                            <div class="fw-bold text-dark">@slot.Label</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">@slot.Hours</div>
+                        </td>
+                        @foreach (var d in weekDays)
+                        {
+                            var dayDate = Model.WeekStart.AddDays(d.Offset);
+                            bool isToday = dayDate.Date == DateTime.Today;
+                            var cellItems = Model.Sessions
+                                .Where(s => s.DayOfWeek == d.Day && s.SlotIndex == slot.Index)
+                                .ToList();
+
+                            <td class="tch-cell @(isToday ? "tch-today-cell" : "")">
+                                @if (cellItems.Count == 0)
+                                {
+                                    <span class="tch-empty-dash">—</span>
+                                }
+                                else
+                                {
+                                    @foreach (var item in cellItems)
+                                    {
+                                        string stateCls = item.SessionStatus switch
+                                        {
+                                            "Today" => "tch-card-today",
+                                            "Completed" => "tch-card-done",
+                                            _ => "tch-card-upcoming"
+                                        };
+                                        string stateText = item.SessionStatus switch
+                                        {
+                                            "Today" => "Hôm nay",
+                                            "Completed" => "Đã dạy",
+                                            _ => "Sắp tới"
+                                        };
+                                        <div class="tch-session-card @stateCls">
+                                            <a asp-controller="Courses" asp-action="Details" asp-route-id="@item.CourseId"
+                                               class="text-decoration-none d-block" title="Mở lớp @item.CourseCode - @item.CourseTitle">
+                                                <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                                                    <span class="fw-bold text-primary" style="font-size: 0.78rem;">@item.CourseCode</span>
+                                                    <span class="tch-room-badge">@item.Room</span>
+                                                </div>
+                                                <div class="fw-semibold text-dark text-truncate" style="font-size: 0.78rem;">@item.ClassCode</div>
+                                                <div class="text-muted text-truncate" style="font-size: 0.71rem;">@item.CourseTitle</div>
+                                            </a>
+                                            <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top" style="font-size: 0.69rem;">
+                                                <span class="text-secondary fw-medium">@item.StudentCount SV</span>
+                                                <span class="tch-state-pill">@stateText</span>
+                                            </div>
+                                            <div class="mt-1">
+                                                <a asp-controller="Courses"
+                                                   asp-action="Attendance"
+                                                   asp-route-courseId="@item.CourseId"
+                                                   asp-route-sessionDate="@item.SessionDate.ToString("yyyy-MM-dd")"
+                                                   asp-route-slot="@item.SlotIndex"
+                                                   class="btn btn-sm @(item.IsAttendanceTaken ? "btn-outline-success" : "btn-success") w-100 rounded-pill py-0 fw-semibold"
+                                                   style="font-size: 0.68rem; line-height: 1.55;">
+                                                    @(item.IsAttendanceTaken ? $"✓ Đã ĐD ({item.AttendancePresentCount}/{item.StudentCount})" : "✓ Điểm danh")
+                                                </a>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 4. Danh sách học phần đang giảng dạy nối liền phía dưới -->
+    <div class="adm-band border-bottom-0">
+        <div class="adm-band-header">
+            <div>
+                <div class="adm-band-title">Danh sách Lớp học phần đang phụ trách</div>
+                <div class="text-muted" style="font-size: 0.78rem;">Nhấn trực tiếp vào lớp để quản lý danh sách sinh viên và nhập điểm hệ 10</div>
+            </div>
+            <div class="d-flex flex-wrap gap-3 small text-muted">
+                <span><span class="tch-dot tch-dot-today"></span> Hôm nay</span>
+                <span><span class="tch-dot tch-dot-done"></span> Đã dạy</span>
+                <span><span class="tch-dot tch-dot-upcoming"></span> Sắp tới</span>
+            </div>
+        </div>
+
+        @if (Model.AssignedCourses.Count == 0)
+        {
+            <div class="px-4 py-3 text-muted small">Hiện chưa có lớp học phần nào được phân công cho tài khoản giảng viên này.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small adm-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã HP</th>
+                            <th>Tên học phần &amp; Lớp</th>
+                            <th>Lịch giảng dạy tuần</th>
+                            <th>Phòng học</th>
+                            <th class="text-center">Sĩ số</th>
+                            <th style="min-width: 170px;">Tiến độ chấm điểm</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model.AssignedCourses)
+                        {
+                            var barCss = c.GradingPercent >= 100 ? "bg-success" : (c.GradingPercent >= 50 ? "bg-primary" : "bg-warning");
+                            <tr>
+                                <td class="ps-4 fw-bold text-primary text-nowrap">@c.CourseCode</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@c.CourseTitle</div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">Lớp @c.ClassCode &middot; @c.Credits tín chỉ</div>
+                                </td>
+                                <td class="fw-medium text-dark">@c.ScheduleText</td>
+                                <td><span class="badge bg-light text-dark border">@c.RoomsText</span></td>
+                                <td class="text-center fw-bold">@c.StudentCount</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div class="progress-bar @barCss" style="width: @c.GradingPercent%"></div>
+                                        </div>
+                                        <span class="text-muted text-nowrap" style="font-size: 0.74rem;">@c.GradedCount/@c.StudentCount</span>
+                                    </div>
+                                </td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <a asp-controller="Courses" asp-action="Attendance" asp-route-courseId="@c.CourseId"
+                                       class="btn btn-sm btn-success rounded-pill px-3 py-0 fw-semibold me-1">
+                                        ✓ Điểm danh
+                                    </a>
+                                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@c.CourseId"
+                                       class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fw-semibold">
+                                        Vào lớp / Chấm điểm
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

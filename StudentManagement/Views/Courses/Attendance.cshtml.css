@@ -1,0 +1,59 @@
+.roster-count {
+    display: inline-block;
+    padding: .25rem .6rem;
+    border-radius: 1rem;
+    background: #edf3fc;
+    color: #37577b;
+    font-size: .8rem;
+    vertical-align: middle;
+}
+
+.attendance-roster {
+    min-width: 56rem;
+    --bs-table-striped-bg: #f8fafc;
+    --bs-table-hover-bg: #eef5fc;
+    border-color: #dce4ed;
+}
+
+.attendance-roster thead th,
+.attendance-roster tbody td {
+    padding: .65rem .75rem;
+    border-color: #dce4ed;
+}
+
+.attendance-roster thead th {
+    background: #eef3f8;
+    color: #405571;
+    white-space: nowrap;
+}
+
+.attendance-roster td:first-child {
+    width: 3rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.attendance-roster td:last-child {
+    width: 20%;
+    min-width: 10rem;
+}
+
+.roster-email {
+    font-size: .78rem;
+    overflow-wrap: anywhere;
+}
+
+.attendance-roster .btn-group {
+    white-space: nowrap;
+}
+
+.attendance-roster .btn-outline-warning {
+    color: #835400;
+}
+
+.attendance-roster .btn-outline-info {
+    color: #006579;
+}
+
+.attendance-roster .btn-check:checked + label::before {
+    content: "✓ ";
+}

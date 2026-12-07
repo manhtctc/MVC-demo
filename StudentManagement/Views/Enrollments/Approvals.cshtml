@@ -1,0 +1,185 @@
+@model StudentManagement.Models.AdminApprovalsViewModel
+@{
+    ViewData["Title"] = "Thông báo & Xác nhận Đăng ký Khóa học";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">🔔 Thông báo &amp; Xác nhận Đăng ký Khóa học (Chỉ Admin)</h3>
+        <small class="text-muted">Admin là người có quyền cao nhất: kiểm tra thông báo từ Student và Xác nhận / Từ chối yêu cầu đăng ký.</small>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a asp-controller="AdminMail" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+            ✉ Gửi thông báo tới SV đã ĐK học
+        </a>
+        <span class="badge bg-danger fs-6 px-3 py-2 rounded-pill">
+            Đang chờ duyệt: @Model.PendingEnrollments.Count yêu cầu
+        </span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Bảng yêu cầu đang chờ Admin xác nhận -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-warning text-dark fw-bold d-flex justify-content-between align-items-center">
+                <span>⏳ Yêu cầu Đăng ký đang chờ Xác nhận (@Model.PendingEnrollments.Count)</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-clean align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="col-compact">Mã SV</th>
+                            <th>Sinh viên</th>
+                            <th>Khóa học đăng ký</th>
+                            <th class="col-compact">Ngày gửi</th>
+                            <th class="col-actions">Phê duyệt (Admin)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.PendingEnrollments.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    Không có yêu cầu nào đang chờ xác nhận.
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var item in Model.PendingEnrollments)
+                        {
+                            <tr>
+                                <td class="col-compact">
+                                    <span class="badge bg-primary">@item.Student?.StudentCode</span>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@item.Student?.FullName</div>
+                                    <small class="text-muted">@item.Student?.Email</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning text-dark me-1">@item.Course?.CourseCode</span>
+                                    <span class="fw-semibold">@item.Course?.Title</span>
+                                </td>
+                                <td class="col-compact small text-muted">
+                                    @item.EnrollmentDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </td>
+                                <td class="col-actions">
+                                    <div class="d-inline-flex gap-1 flex-nowrap">
+                                        <form asp-action="ApproveEnrollment" method="post" class="d-inline">
+                                            <input type="hidden" name="enrollmentId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-success fw-semibold text-nowrap">
+                                                ✔ Xác nhận
+                                            </button>
+                                        </form>
+                                        <form asp-action="RejectEnrollment" method="post" class="d-inline"
+                                              onsubmit="return confirm('Từ chối yêu cầu đăng ký của sinh viên @item.Student?.FullName?');">
+                                            <input type="hidden" name="enrollmentId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
+                                                ✖ Từ chối
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Lịch sử đã xử lý -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold">
+                📋 Lịch sử Đăng ký đã xử lý (@Model.ProcessedEnrollments.Count)
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-clean align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="col-compact">Mã SV</th>
+                            <th>Sinh viên</th>
+                            <th>Khóa học</th>
+                            <th class="col-compact text-center">Trạng thái</th>
+                            <th class="col-actions">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.ProcessedEnrollments)
+                        {
+                            <tr>
+                                <td class="col-compact"><span class="badge bg-secondary">@item.Student?.StudentCode</span></td>
+                                <td class="fw-semibold">@item.Student?.FullName</td>
+                                <td>
+                                    <span class="badge bg-light text-dark border me-1">@item.Course?.CourseCode</span>
+                                    @item.Course?.Title
+                                </td>
+                                <td class="col-compact text-center">
+                                    @if (item.Status == StudentManagement.Models.EnrollmentStatus.Approved)
+                                    {
+                                        <span class="badge bg-success">✅ Đã xác nhận</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">❌ Bị từ chối</span>
+                                    }
+                                </td>
+                                <td class="col-actions">
+                                    @if (item.Status == StudentManagement.Models.EnrollmentStatus.Rejected)
+                                    {
+                                        <form asp-action="ApproveEnrollment" method="post" class="d-inline">
+                                            <input type="hidden" name="enrollmentId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success text-nowrap">Duyệt lại</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="RejectEnrollment" method="post" class="d-inline"
+                                              onsubmit="return confirm('Hủy xác nhận đăng ký này?');">
+                                            <input type="hidden" name="enrollmentId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Thu hồi</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cột phải: Nhật ký thông báo gửi tới Admin -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+                <span>📩 Nhật ký Thông báo hệ thống</span>
+                <span class="badge bg-light text-dark">@Model.Notifications.Count</span>
+            </div>
+            <div class="list-group list-group-flush" style="max-height: 540px; overflow-y: auto;">
+                @if (!Model.Notifications.Any())
+                {
+                    <div class="p-4 text-center text-muted small">Chưa có thông báo nào.</div>
+                }
+                @foreach (var n in Model.Notifications)
+                {
+                    <div class="list-group-item @(n.IsRead ? "" : "bg-warning bg-opacity-10 border-start border-warning border-4")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small text-dark">@n.Title</strong>
+                            @if (!n.IsRead)
+                            {
+                                <span class="badge bg-danger">Mới</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Đã xử lý</span>
+                            }
+                        </div>
+                        <p class="mb-1 small text-secondary">@n.Message</p>
+                        <small class="text-muted" style="font-size: 0.75rem;">
+                            🕒 @n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </small>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

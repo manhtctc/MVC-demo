@@ -1,0 +1,353 @@
+@model StudentManagement.Models.Student
+@{
+    ViewData["Title"] = "Bảng điểm học tập (Grade Transcript)";
+    var gradeClassifier = ViewBag.GradeClassifier as StudentManagement.Services.Grading.IGradeClassifier;
+    bool isStudentOnly = User.IsInRole("Student") && !User.IsInRole("Admin") && !User.IsInRole("Instructor");
+
+    string FormatSemester(DateTime dt) => dt.Month switch
+    {
+        >= 1 and <= 4 => $"Spring {dt.Year}",
+        >= 5 and <= 8 => $"Summer {dt.Year}",
+        _ => $"Fall {dt.Year}"
+    };
+
+    (string Letter, string CssClass, string FullLabel) GetLetterGrade(decimal? grade)
+    {
+        if (!grade.HasValue) return ("", "gt-letter-empty", "Đang học");
+        if (grade.Value >= 8.5m) return ("D", "gt-letter-d", "Distinction (Xuất sắc)");
+        if (grade.Value >= 7.0m) return ("M", "gt-letter-m", "Merit (Khá - Giỏi)");
+        if (grade.Value >= 5.0m) return ("P", "gt-letter-p", "Pass (Đạt)");
+        return ("F", "gt-letter-f", "Fail (Chưa đạt)");
+    }
+
+    var syllabusCode = Model.Major.Contains("Hệ thống", StringComparison.OrdinalIgnoreCase)
+        ? "TCM-IS-10.1"
+        : (Model.Major.Contains("Khoa học", StringComparison.OrdinalIgnoreCase) ? "TCM-CS-10.1" : "TCM-SE-10.1");
+
+    var activeEnrollments = Model.Enrollments
+        .Where(e => e.Status != EnrollmentStatus.Rejected)
+        .OrderBy(e => e.EnrollmentDate)
+        .ThenBy(e => e.Course?.CourseCode)
+        .ToList();
+
+    var gradedList = activeEnrollments.Where(e => e.Grade.HasValue && e.Course != null).ToList();
+    int totalRegisteredCredits = activeEnrollments.Sum(e => e.Course?.Credits ?? 0);
+    int passedCredits = gradedList.Where(e => e.Grade!.Value >= 5.0m).Sum(e => e.Course?.Credits ?? 0);
+    int passedCount = gradedList.Count(e => e.Grade!.Value >= 5.0m);
+    int gradedCredits = gradedList.Sum(e => e.Course?.Credits ?? 0);
+    decimal weightedGpa = gradedCredits > 0
+        ? Math.Round(gradedList.Sum(e => e.Grade!.Value * (e.Course?.Credits ?? 0)) / gradedCredits, 2)
+        : 0m;
+    var (gpaRankLabel, gpaRankBadge) = gradeClassifier != null && gradedCredits > 0
+        ? gradeClassifier.Classify(weightedGpa)
+        : ("Chưa xếp loại", "bg-secondary");
+}
+
+<div class="gt-page">
+    <!-- Breadcrumb giống Academic Transcript -->
+    <div class="gt-breadcrumb d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Home</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">Academic Transcript (Bảng điểm)</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                    Chỉnh sửa hồ sơ
+                </a>
+                <a asp-action="Index" class="btn btn-sm btn-light border rounded-pill px-3">
+                    &larr; Danh sách SV
+                </a>
+            }
+            else if (User.IsInRole("Instructor"))
+            {
+                <a asp-action="Index" class="btn btn-sm btn-light border rounded-pill px-3">
+                    &larr; Danh sách SV
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-light border rounded-pill px-3">
+                    &larr; Tổng quan
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Tiêu đề chính giữa nổi bật -->
+    <div class="text-center mb-4">
+        <h1 class="gt-title">GRADE TRANSCRIPT</h1>
+        <div class="gt-subtitle">BẢNG ĐIỂM HỌC TẬP TÍCH LŨY &middot; TRƯỜNG ĐẠI HỌC TCM.EDU</div>
+    </div>
+
+    <!-- 4 Thẻ thống kê GPA & Tín chỉ nâng tầm giao diện -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="gt-kpi-card">
+                <div class="gt-kpi-icon" style="background: #eff6ff; color: #1d4ed8;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                </div>
+                <div>
+                    <div class="gt-kpi-label">GPA Tích lũy (Hệ 10)</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <span class="gt-kpi-val text-primary">@(gradedCredits > 0 ? weightedGpa.ToString("0.00") : "—")</span>
+                        <span class="badge @gpaRankBadge rounded-pill" style="font-size: 0.7rem;">@gpaRankLabel</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="gt-kpi-card">
+                <div class="gt-kpi-icon" style="background: #ecfdf5; color: #059669;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                </div>
+                <div>
+                    <div class="gt-kpi-label">Tín chỉ tích lũy</div>
+                    <div class="gt-kpi-val text-success">@passedCredits <span class="fs-6 fw-semibold text-muted">/ @totalRegisteredCredits TC</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="gt-kpi-card">
+                <div class="gt-kpi-icon" style="background: #f0f9ff; color: #0284c7;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+                </div>
+                <div>
+                    <div class="gt-kpi-label">Học phần hoàn thành</div>
+                    <div class="gt-kpi-val text-dark">@passedCount <span class="fs-6 fw-semibold text-muted">/ @activeEnrollments.Count môn</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="gt-kpi-card">
+                <div class="gt-kpi-icon" style="background: #fefce8; color: #ca8a04;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm0 11.47L5 10.64v4.55L12 19l7-3.81v-4.55l-7 3.83z"/></svg>
+                </div>
+                <div>
+                    <div class="gt-kpi-label">Chương trình đào tạo</div>
+                    <div class="gt-kpi-val text-dark" style="font-size: 1.05rem;">@syllabusCode</div>
+                    <div class="text-muted text-truncate" style="font-size: 0.74rem; max-width: 170px;">@Model.Major</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thanh Thông tin Sinh viên & Nút Export to Excel (giống ảnh mẫu nhưng sắc nét hơn) -->
+    <div class="gt-toolbar mb-3">
+        <div class="gt-student-meta">
+            <div class="gt-meta-line">
+                <span class="gt-meta-icon">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm0 11.47L5 10.64v4.55L12 19l7-3.81v-4.55l-7 3.83z"/></svg>
+                </span>
+                <span class="text-muted">STUDENT:</span>
+                <strong class="text-dark">@Model.FullName - @Model.StudentCode</strong>
+                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill ms-1 d-none d-md-inline-block">@Model.Email</span>
+            </div>
+            <div class="gt-meta-line">
+                <span class="gt-meta-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                </span>
+                <span class="text-muted">Syllabus:</span>
+                <strong class="text-dark">@syllabusCode</strong>
+                <span class="text-muted ms-2 d-none d-sm-inline">&middot; Ngành: <strong class="text-dark">@Model.Major</strong></span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Bộ lọc trạng thái nhanh -->
+            <div class="btn-group btn-group-sm gt-filter-group" role="group" aria-label="Lọc môn học">
+                <button type="button" class="btn btn-outline-primary active js-gt-filter" data-filter="all">Tất cả (@activeEnrollments.Count)</button>
+                <button type="button" class="btn btn-outline-primary js-gt-filter" data-filter="passed">Đã đạt</button>
+                <button type="button" class="btn btn-outline-primary js-gt-filter" data-filter="studying">Đang học</button>
+            </div>
+
+            <!-- Nút Export to Excel hoạt động thật -->
+            <a asp-controller="Students" asp-action="ExportTranscript" asp-route-id="@Model.Id"
+               class="gt-btn-excel text-decoration-none">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm1.8 16h-2.2l-1.6-2.8L10.4 18H8.2l2.6-4.2L8.4 10h2.2l1.4 2.5L13.4 10h2.2l-2.4 3.8L15.8 18zM13 9V3.5L18.5 9H13z"/>
+                </svg>
+                <span>Export to Excel</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Bảng Điểm Chuẩn Academic Transcript (10 cột đầy đủ, sắc nét, tông xanh hoàng gia TCM.EDU) -->
+    <div class="gt-table-card">
+        <div class="table-responsive">
+            <table class="gt-table" id="gradeTranscriptTable">
+                <thead>
+                    <tr>
+                        <th style="width: 54px;">No</th>
+                        <th style="width: 68px;">Term</th>
+                        <th style="width: 118px;">Semester</th>
+                        <th style="width: 122px;">Subject Code</th>
+                        <th style="width: 125px;">Replaced Subject</th>
+                        <th>Subject Name</th>
+                        <th style="width: 76px;">Credit</th>
+                        <th style="width: 112px;">Grade<br />(Number)</th>
+                        <th style="width: 110px;">Grade<br />(Letter)</th>
+                        <th style="width: 132px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (activeEnrollments.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center py-5 text-muted">
+                                Sinh viên chưa có học phần nào trong bảng điểm.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        int no = 1;
+                        int termIdx = 1;
+                        foreach (var enrollment in activeEnrollments)
+                        {
+                            var course = enrollment.Course;
+                            var semLabel = FormatSemester(enrollment.EnrollmentDate);
+                            var (letter, letterCss, letterTitle) = GetLetterGrade(enrollment.Grade);
+                            var (classLabel, _) = gradeClassifier != null
+                                ? gradeClassifier.Classify(enrollment.Grade)
+                                : ("Chưa có điểm", "bg-secondary");
+
+                            string rowStatusKey;
+                            string statusText;
+                            string statusCss;
+                            if (enrollment.Status == EnrollmentStatus.Pending)
+                            {
+                                rowStatusKey = "studying";
+                                statusText = "Pending";
+                                statusCss = "gt-status-pending";
+                            }
+                            else if (!enrollment.Grade.HasValue)
+                            {
+                                rowStatusKey = "studying";
+                                statusText = "Studying";
+                                statusCss = "gt-status-studying";
+                            }
+                            else if (enrollment.Grade.Value >= 5.0m)
+                            {
+                                rowStatusKey = "passed";
+                                statusText = "Passed";
+                                statusCss = "gt-status-passed";
+                            }
+                            else
+                            {
+                                rowStatusKey = "failed";
+                                statusText = "Not Passed";
+                                statusCss = "gt-status-failed";
+                            }
+
+                            <tr data-status="@rowStatusKey">
+                                <td class="text-center fw-semibold text-muted">@(no++)</td>
+                                <td class="text-center fw-semibold">@termIdx</td>
+                                <td class="text-center text-nowrap">@semLabel</td>
+                                <td class="text-center text-nowrap">
+                                    <span class="gt-code-badge">@(course?.CourseCode ?? "—")</span>
+                                </td>
+                                <td class="text-center text-muted">—</td>
+                                <td class="text-start">
+                                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@enrollment.CourseId"
+                                       class="gt-subject-link">
+                                        @(course?.Title ?? $"Học phần #{enrollment.CourseId}")
+                                    </a>
+                                    @if (course?.Instructor != null)
+                                    {
+                                        <div class="gt-instructor-sub">GV: @course.Instructor.AcademicTitle @course.Instructor.FullName</div>
+                                    }
+                                </td>
+                                <td class="text-center fw-bold text-dark">@(course?.Credits ?? 0)</td>
+                                <td class="text-center">
+                                    @if (enrollment.Grade.HasValue)
+                                    {
+                                        <span class="gt-grade-num @(enrollment.Grade.Value < 5.0m ? "text-danger" : "")">
+                                            @enrollment.Grade.Value.ToString("0.0")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    @if (!string.IsNullOrEmpty(letter))
+                                    {
+                                        <span class="gt-letter-pill @letterCss" title="@letterTitle (@classLabel)">@letter</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <span class="gt-status-pill @statusCss">@statusText</span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                @if (activeEnrollments.Count > 0)
+                {
+                    <tfoot>
+                        <tr>
+                            <td colspan="6" class="text-end fw-bold text-uppercase" style="color: #0f295c;">
+                                Tổng kết tín chỉ &amp; Điểm trung bình tích lũy (GPA):
+                            </td>
+                            <td class="text-center fw-bold text-primary">@totalRegisteredCredits</td>
+                            <td class="text-center fw-bold text-primary fs-6">@(gradedCredits > 0 ? weightedGpa.ToString("0.00") : "—")</td>
+                            <td class="text-center">
+                                @{
+                                    var (avgLetter, avgCss, _) = GetLetterGrade(gradedCredits > 0 ? weightedGpa : null);
+                                }
+                                @if (!string.IsNullOrEmpty(avgLetter))
+                                {
+                                    <span class="gt-letter-pill @avgCss">@avgLetter</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @gpaRankBadge rounded-pill px-3">@gpaRankLabel</span>
+                            </td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+    <!-- Chú thích thang điểm chữ (D / M / P / F) -->
+    <div class="gt-legend mt-3">
+        <span class="fw-bold text-dark me-2">Quy đổi thang điểm:</span>
+        <span><span class="gt-letter-pill gt-letter-d">D</span> Distinction (8.5 – 10.0)</span>
+        <span><span class="gt-letter-pill gt-letter-m">M</span> Merit (7.0 – 8.4)</span>
+        <span><span class="gt-letter-pill gt-letter-p">P</span> Pass (5.0 – 6.9)</span>
+        <span><span class="gt-letter-pill gt-letter-f">F</span> Not Passed (&lt; 5.0)</span>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var buttons = document.querySelectorAll('.js-gt-filter');
+            var rows = document.querySelectorAll('#gradeTranscriptTable tbody tr[data-status]');
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    buttons.forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    var filter = btn.getAttribute('data-filter');
+                    rows.forEach(function (row) {
+                        var st = row.getAttribute('data-status');
+                        row.style.display = (filter === 'all' || st === filter) ? '' : 'none';
+                    });
+                });
+            });
+        })();
+    </script>
+}

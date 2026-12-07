@@ -1,0 +1,199 @@
+@model StudentManagement.Models.StudentScheduleViewModel
+@{
+    ViewData["Title"] = "Lịch học theo tuần";
+    var weekDays = new[]
+    {
+        (Day: DayOfWeek.Monday, Label: "Thứ 2", Offset: 0),
+        (Day: DayOfWeek.Tuesday, Label: "Thứ 3", Offset: 1),
+        (Day: DayOfWeek.Wednesday, Label: "Thứ 4", Offset: 2),
+        (Day: DayOfWeek.Thursday, Label: "Thứ 5", Offset: 3),
+        (Day: DayOfWeek.Friday, Label: "Thứ 6", Offset: 4),
+        (Day: DayOfWeek.Saturday, Label: "Thứ 7", Offset: 5),
+        (Day: DayOfWeek.Sunday, Label: "Chủ nhật", Offset: 6)
+    };
+    var timeSlots = new[]
+    {
+        (Index: 1, Label: "Slot 1", Hours: "(7:15-9:15)"),
+        (Index: 2, Label: "Slot 2", Hours: "(9:25-11:25)"),
+        (Index: 3, Label: "Slot 3", Hours: "(12:00-14:00)"),
+        (Index: 4, Label: "Slot 4", Hours: "(14:10-16:10)"),
+        (Index: 5, Label: "Slot 5", Hours: "(16:20-18:20)"),
+        (Index: 6, Label: "Slot 6", Hours: "(18:30-20:30)")
+    };
+
+    var studentCode = Model.CurrentStudent?.StudentCode ?? "SINH VIÊN";
+    var studentName = (Model.CurrentStudent?.FullName ?? User.Identity?.Name ?? "").ToUpperInvariant();
+}
+
+<div class="fap-schedule-page">
+    <!-- Breadcrumb -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 fap-breadcrumb">
+        <div>
+            <a asp-controller="Home" asp-action="Index">Tổng quan</a>
+            <span class="mx-2">/</span>
+            <span class="text-dark fw-semibold">Lịch học theo tuần</span>
+        </div>
+        <a asp-controller="Enrollments" asp-action="Index" class="text-primary fw-semibold text-decoration-none small">
+            Đăng ký thêm học phần &rarr;
+        </a>
+    </div>
+
+    <!-- Tiêu đề chính giữa giống hệ thống FAP / BTEC -->
+    <h1 class="fap-title">
+        LỊCH HỌC CHO @studentCode (@studentName)
+    </h1>
+
+    <!-- Dòng lưu ý -->
+    <div class="fap-notice">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="#1d4ed8" style="flex-shrink:0;">
+            <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+        </svg>
+        <span>Lịch học này không bao gồm các hoạt động ngoại khóa, câu lạc bộ và lịch thi bổ sung ...</span>
+    </div>
+
+    <!-- Bộ lọc Năm & Tuần -->
+    <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-end gap-3">
+        <div>
+            <div class="fap-filter-label">Năm</div>
+            <select name="year" class="fap-select" onchange="this.form.submit()">
+                @foreach (var y in Model.AvailableYears)
+                {
+                    if (y == Model.SelectedYear)
+                    {
+                        <option value="@y" selected>@y</option>
+                    }
+                    else
+                    {
+                        <option value="@y">@y</option>
+                    }
+                }
+            </select>
+        </div>
+        <div>
+            <div class="fap-filter-label">Tuần</div>
+            <select name="week" class="fap-select" style="min-width: 225px;" onchange="this.form.submit()">
+                @foreach (var w in Model.AvailableWeeks)
+                {
+                    if (w.WeekNumber == Model.SelectedWeek)
+                    {
+                        <option value="@w.WeekNumber" selected>@w.Label</option>
+                    }
+                    else
+                    {
+                        <option value="@w.WeekNumber">@w.Label</option>
+                    }
+                }
+            </select>
+        </div>
+    </form>
+
+    <!-- Bảng Thời khóa biểu 2 hàng tiêu đề cam (Thứ 2 -> Chủ nhật) -->
+    <div class="fap-table-wrap">
+        <table class="fap-table">
+            <thead>
+                <tr>
+                    <th rowspan="2"></th>
+                    @foreach (var d in weekDays)
+                    {
+                        var dayDate = Model.WeekStart.AddDays(d.Offset);
+                        bool isToday = dayDate.Date == DateTime.Today;
+                        <th class="@(isToday ? "fap-today-header" : "")">@d.Label</th>
+                    }
+                </tr>
+                <tr>
+                    @foreach (var d in weekDays)
+                    {
+                        var dayDate = Model.WeekStart.AddDays(d.Offset);
+                        bool isToday = dayDate.Date == DateTime.Today;
+                        <th class="@(isToday ? "fap-today-header" : "")">@dayDate.ToString("dd/MM")</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var slot in timeSlots)
+                {
+                    <tr>
+                        <td class="fap-slot-col">
+                            <div>@slot.Label @slot.Hours</div>
+                        </td>
+                        @foreach (var d in weekDays)
+                        {
+                            var cellItems = Model.Sessions
+                                .Where(s => s.DayOfWeek == d.Day && s.SlotIndex == slot.Index)
+                                .ToList();
+
+                            <td>
+                                @foreach (var item in cellItems)
+                                {
+                                    <div class="fap-slot-entry">
+                                        <a asp-controller="Courses" asp-action="Details" asp-route-id="@item.CourseId"
+                                           class="fap-slot-link" title="@item.CourseTitle">
+                                            <div>@item.ClassCode</div>
+                                            <div>(@item.CourseCode (@item.SessionType))</div>
+                                            <div>tại @item.Room</div>
+                                            <div>@item.InstructorName</div>
+                                        </a>
+                                        <div class="fap-status-line">
+                                            @if (item.AttendanceState == "Attended")
+                                            {
+                                                <span>(<span class="fap-status-attended">Đã điểm danh</span>)</span>
+                                            }
+                                            else if (item.AttendanceState == "Late")
+                                            {
+                                                <span>(<span class="fap-status-late">Đi muộn</span>)</span>
+                                            }
+                                            else if (item.AttendanceState == "Excused")
+                                            {
+                                                <span>(<span class="fap-status-excused">Nghỉ có phép</span>)</span>
+                                            }
+                                            else if (item.AttendanceState == "Restored")
+                                            {
+                                                <span>(<span class="fap-status-restored">Đã khôi phục</span>)</span>
+                                            }
+                                            else if (item.AttendanceState == "PendingRecovery")
+                                            {
+                                                <span>(<span class="fap-status-pending">Chờ khôi phục</span>)</span>
+                                            }
+                                            else if (item.AttendanceState == "Absent")
+                                            {
+                                                <span>
+                                                    (<span class="fap-status-absent">Vắng mặt</span>)
+                                                    <a asp-controller="OnlineServices"
+                                                       asp-action="AttendanceRecoveryForm"
+                                                       asp-route-courseId="@item.CourseId"
+                                                       asp-route-sessionDate="@item.SessionDate.ToString("yyyy-MM-dd")"
+                                                       asp-route-slot="@item.SlotIndex"
+                                                       class="ms-1 text-primary fw-semibold text-decoration-underline"
+                                                       style="font-size: 0.72rem;">Khôi phục</a>
+                                                </span>
+                                            }
+                                            else if (item.AttendanceState == "Pending")
+                                            {
+                                                <span>(<span class="fap-status-pending">Chờ Admin duyệt</span>)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>(<span class="fap-status-notyet">Chưa diễn ra</span>)</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Ghi chú trạng thái dưới bảng -->
+    <div class="fap-footnote">
+        <div><strong>Chú thích:</strong></div>
+        <div>&bull; (<span class="fap-status-attended">Đã điểm danh</span>): Sinh viên đã tham gia buổi học này.</div>
+        <div>&bull; (<span class="fap-status-late">Đi muộn</span>) / (<span class="fap-status-excused">Nghỉ có phép</span>): Trạng thái do Giảng viên cập nhật trực tiếp khi điểm danh lớp.</div>
+        <div>&bull; (<span class="fap-status-restored">Đã khôi phục</span>): Buổi học đã được Giảng viên / Phòng Đào tạo duyệt khôi phục điểm danh.</div>
+        <div>&bull; (<span class="fap-status-absent">Vắng mặt</span>): Sinh viên vắng buổi học — có thể bấm <strong>Khôi phục</strong> hoặc vào mục <a asp-controller="OnlineServices" asp-action="Index" class="fw-semibold">Dịch vụ trực tuyến</a> để đăng ký khôi phục điểm danh.</div>
+        <div>&bull; (<span class="fap-status-pending">Chờ khôi phục / Chờ duyệt</span>): Đang chờ Giảng viên hoặc Quản trị viên xác nhận.</div>
+        <div>&bull; (<span class="fap-status-notyet">Chưa diễn ra</span>): Buổi học sắp tới theo lịch của học kỳ.</div>
+    </div>
+</div>

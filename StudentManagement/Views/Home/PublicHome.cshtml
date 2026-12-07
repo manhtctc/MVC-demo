@@ -1,0 +1,747 @@
+@model StudentManagement.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Đại học TCM.EDU - Cổng Thông tin & Tuyển sinh";
+    ViewData["FullBleedPublic"] = true;
+    var heroSlides = new[]
+    {
+        (Image: "campus", Title: "Kiến tạo tri thức", Accent: "Dẫn lối tương lai", Action: "Vào cổng sinh viên", Link: Url.Action("Login", "Account")),
+        (Image: "technology", Title: "Từ ý tưởng", Accent: "đến thực hành", Action: "Đăng ký tài khoản", Link: Url.Action("Register", "Account")),
+        (Image: "student-life", Title: "Gặp bạn mới", Accent: "Tìm đam mê", Action: "Khám phá TCM.EDU", Link: (string?)"#kham-pha-tcm"),
+        (Image: "graduation", Title: "Tự tin bước tới", Accent: "chặng đường mới", Action: "Vào cổng sinh viên", Link: Url.Action("Login", "Account"))
+    };
+}
+
+<!-- Thanh Tiện ích Trượt Bên Phải (Desktop - Hiển thị khi cuộn qua Banner) -->
+<div id="pkaFloatRail" class="pka-float-rail d-none d-xxl-flex">
+    <a asp-controller="Account" asp-action="Register" class="pka-float-tab pka-float-tab-primary">
+        <span>Tư vấn ngay</span>
+        <span>&rsaquo;</span>
+    </a>
+    <a href="#kham-pha-tcm" class="pka-float-tab">
+        <span>VR Tour</span>
+        <span>&rsaquo;</span>
+    </a>
+    <a asp-controller="Account" asp-action="Login" class="pka-float-tab">
+        <span>Đăng nhập</span>
+        <span>&rsaquo;</span>
+    </a>
+</div>
+
+<!-- 1. Thanh Tiện ích Xanh Navy Trên cùng -->
+<div class="pka-topbar d-none d-md-block">
+    <div class="container d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center flex-wrap">
+            <a href="#dao-tao">Trường Công nghệ Thông tin</a>
+            <span class="pka-topbar-sep">|</span>
+            <a href="#tin-tuyen-sinh">Khoa Kỹ thuật Phần mềm</a>
+            <span class="pka-topbar-sep">|</span>
+            <a href="#tin-tuyen-sinh">Khoa Hệ thống Thông tin</a>
+            <span class="pka-topbar-sep">|</span>
+            <a href="#con-so-noi-bat">Nghiên cứu &amp; Đổi mới</a>
+            <span class="pka-topbar-sep">|</span>
+            <a href="#lien-he">Liên hệ</a>
+        </div>
+        <div class="d-flex align-items-center">
+            <a asp-controller="Account" asp-action="Login" class="fw-semibold">Cổng Sinh viên</a>
+            <span class="pka-topbar-sep">|</span>
+            <a asp-controller="Account" asp-action="Register" class="fw-semibold">Đăng ký Tài khoản</a>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Thanh Điều hướng Chính Nền Trắng -->
+<header class="pka-navbar">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <a asp-controller="Home" asp-action="Index" class="pka-brand">
+            <img src="~/images/brand-cap.png" alt="TCM.EDU Logo" style="width: 38px; height: 38px; border-radius: 50%;" />
+            <div>
+                <div class="pka-brand-name">TCM.EDU</div>
+                <div class="pka-brand-sub">University</div>
+            </div>
+        </a>
+
+        <nav class="d-none d-lg-flex align-items-center gap-2">
+            <a href="#gioi-thieu" class="pka-nav-link">Giới thiệu</a>
+            <a href="#con-so-noi-bat" class="pka-nav-link">Thành tựu</a>
+            <a href="#tin-tuyen-sinh" class="pka-nav-link">Tuyển sinh</a>
+            <a href="#dao-tao" class="pka-nav-link">Đào tạo CNTT</a>
+            <a href="#lien-he" class="pka-nav-link">Liên hệ</a>
+        </nav>
+
+        <div class="d-flex align-items-center gap-2">
+            <a asp-controller="Account" asp-action="Login" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                Đăng nhập
+            </a>
+            <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary rounded-pill px-3 fw-semibold d-none d-sm-inline-block">
+                Đăng ký
+            </a>
+        </div>
+    </div>
+</header>
+
+<section id="gioi-thieu" class="pka-hero-carousel" aria-label="Khám phá Đại học TCM.EDU">
+    <div id="tcmHeroCarousel" class="pka-slider">
+        <div class="position-relative">
+            <div class="pka-track-viewport" id="tcmHeroViewport">
+                <div class="pka-track" id="tcmHeroTrack">
+                    @for (var i = 0; i < heroSlides.Length; i++)
+                    {
+                        var slide = heroSlides[i];
+                        <div class="pka-slide" data-slide-index="@i">
+                            <a href="@slide.Link" class="pka-hero-story" draggable="false">
+                                <picture>
+                                    <source media="(max-width: 767.98px)"
+                                            srcset="@Url.Content($"~/images/panorama-{slide.Image}-mobile.jpg")"
+                                            width="1180" height="724" />
+                                    <img src="~/images/panorama-@(slide.Image).jpg" asp-append-version="true"
+                                         alt="TCM.EDU University — @slide.Title, @slide.Accent. @slide.Action."
+                                         class="pka-hero-photo" width="2172" height="724" decoding="async"
+                                         fetchpriority="@(i == 0 ? "high" : "low")" draggable="false" />
+                                </picture>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <button id="tcmHeroPrev" class="carousel-control-prev" type="button" aria-label="Slide trước">
+                <span class="pka-carousel-arrow">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </span>
+            </button>
+            <button id="tcmHeroNext" class="carousel-control-next" type="button" aria-label="Slide tiếp theo">
+                <span class="pka-carousel-arrow">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </span>
+            </button>
+        </div>
+
+        <div class="carousel-indicators pka-indicators-below" id="tcmHeroDots">
+            <button type="button" data-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+            <button type="button" data-slide-to="1" aria-label="Slide 2"></button>
+            <button type="button" data-slide-to="2" aria-label="Slide 3"></button>
+            <button type="button" data-slide-to="3" aria-label="Slide 4"></button>
+        </div>
+    </div>
+</section>
+
+<!-- 4. Dải Liên kết Truy cập Nhanh -->
+<section class="pka-quick-links">
+    <div class="container d-flex flex-wrap justify-content-center align-items-center gap-y-2">
+        <a asp-controller="Account" asp-action="Login">Lịch học &amp; Thời khóa biểu</a>
+        <a asp-controller="Account" asp-action="Login">Đăng ký Học phần</a>
+        <a href="#dao-tao">Chương trình Đào tạo CNTT</a>
+        <a asp-controller="Account" asp-action="Login">Dịch vụ Trực tuyến</a>
+        <a asp-controller="Account" asp-action="Login">Quản lý Đào tạo / Bảng điểm</a>
+    </div>
+</section>
+
+<!-- 5. Những Con số Nổi bật -->
+<section id="con-so-noi-bat" class="py-5 bg-white">
+    <div class="container">
+        <h2 class="pka-section-heading">Những Con số Nổi bật</h2>
+        <div class="pka-heading-bar"></div>
+
+        <div class="pka-stats-banner">
+            <img src="~/images/poster-schedule-hero.jpg" asp-append-version="true"
+                 alt="Khuôn viên Đại học TCM.EDU"
+                 class="pka-stats-banner-bg" />
+            <div class="row g-0 align-items-center">
+                <div class="col-md-4 pka-stat-col">
+                    <div class="d-inline-flex align-items-baseline gap-2 mb-2">
+                        <span class="small fw-bold text-uppercase opacity-75">Đạt</span>
+                        <span class="pka-stat-big">5&#9733;</span>
+                    </div>
+                    <div class="small opacity-90 mx-auto" style="max-width: 260px;">
+                        Chuẩn chất lượng đào tạo Công nghệ Thông tin thực hành gắn kết doanh nghiệp
+                    </div>
+                </div>
+                <div class="col-md-4 pka-stat-col">
+                    <div class="d-inline-flex align-items-baseline gap-2 mb-2">
+                        <span class="small fw-bold text-uppercase opacity-75">Top</span>
+                        <span class="pka-stat-big">1</span>
+                    </div>
+                    <div class="small opacity-90 mx-auto" style="max-width: 260px;">
+                        Mô hình đào tạo Kiến trúc Phần mềm SOLID, ASP.NET Core MVC &amp; CSDL PostgreSQL
+                    </div>
+                </div>
+                <div class="col-md-4 pka-stat-col">
+                    <div class="d-inline-flex align-items-baseline gap-2 mb-2">
+                        <span class="small fw-bold text-uppercase opacity-75">Hơn</span>
+                        <span class="pka-stat-big">98%</span>
+                    </div>
+                    <div class="small opacity-90 mx-auto" style="max-width: 260px;">
+                        Sinh viên làm chủ dự án Web doanh nghiệp và hệ quản trị dữ liệu ngay khi hoàn thành học phần
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 6. Tin Tuyển sinh & Đào tạo Chuyên ngành CNTT -->
+<section id="tin-tuyen-sinh" class="pka-news-section">
+    <div class="container">
+        <h2 class="pka-section-heading">Tin Tuyển sinh &amp; Đào tạo</h2>
+        <div class="pka-heading-bar"></div>
+
+        <div class="row g-4" id="dao-tao">
+            <!-- Tin nổi bật bên trái -->
+            <div class="col-lg-6">
+                <article class="pka-news-featured">
+                    <div class="position-relative">
+                        <div class="ratio ratio-16x9 bg-dark overflow-hidden">
+                            <img src="~/images/poster-enrollment-hero.jpg" asp-append-version="true"
+                                 alt="Tuyển sinh Đại học TCM.EDU 2026"
+                                 class="w-100 h-100" style="object-fit: cover;" />
+                        </div>
+                        <div class="pka-date-badge" style="z-index: 2;">
+                            <div style="font-size: 1.35rem;">19</div>
+                            <div style="font-size: 0.72rem; text-transform: uppercase;">Tháng 11</div>
+                        </div>
+                    </div>
+                    <div class="p-4 d-flex flex-column flex-grow-1">
+                        <h4 class="fw-bold text-dark mb-3" style="line-height: 1.35;">
+                            TCM.EDU thông báo mở cổng đăng ký học phần Công nghệ Thông tin năm học 2026
+                        </h4>
+                        <p class="text-secondary small flex-grow-1 mb-4" style="line-height: 1.65;">
+                            Sinh viên đăng ký trực tuyến trên Cổng thông tin TCM.EDU để tham gia các học phần trọng tâm
+                            do đội ngũ @Model.TotalInstructors Tiến sĩ, PGS.TS trực tiếp giảng dạy. Hệ thống hỗ trợ quản lý thời khóa biểu
+                            theo tuần, duyệt ghi danh minh bạch và theo dõi bảng điểm Hệ 10 trực tuyến.
+                        </p>
+                        <div>
+                            <a asp-controller="Account" asp-action="Register"
+                               class="fw-bold text-primary text-decoration-none small">
+                                Đăng ký tài khoản nhập học &rarr;
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- 3 bài giới thiệu học phần CNTT bên phải -->
+            <div class="col-lg-6 d-flex flex-column gap-3">
+                <article class="pka-news-row">
+                    <div class="pka-news-thumb">
+                        <img src="~/images/it-se101-real.jpg" asp-append-version="true" alt="SE101 SOLID" />
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="small text-muted mb-1">Học phần SE101 · 4 Tín chỉ</div>
+                        <h6 class="fw-bold text-dark mb-2" style="line-height: 1.4;">
+                            Kiến trúc &amp; Thiết kế Phần mềm với 5 nguyên lý SOLID và Design Patterns
+                        </h6>
+                        <a asp-controller="Account" asp-action="Login" class="small fw-semibold text-primary text-decoration-none">
+                            Xem chi tiết &rarr;
+                        </a>
+                    </div>
+                </article>
+
+                <article class="pka-news-row">
+                    <div class="pka-news-thumb">
+                        <img src="~/images/it-se102-real.jpg" asp-append-version="true" alt="SE102 ASP.NET Core MVC" />
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="small text-muted mb-1">Học phần SE102 · 3 Tín chỉ</div>
+                        <h6 class="fw-bold text-dark mb-2" style="line-height: 1.4;">
+                            Lập trình Web Doanh nghiệp với ASP.NET Core MVC, xác thực JWT &amp; phân quyền RBAC
+                        </h6>
+                        <a asp-controller="Account" asp-action="Login" class="small fw-semibold text-primary text-decoration-none">
+                            Xem chi tiết &rarr;
+                        </a>
+                    </div>
+                </article>
+
+                <article class="pka-news-row">
+                    <div class="pka-news-thumb">
+                        <img src="~/images/it-is201-real.jpg" asp-append-version="true" alt="IS201 PostgreSQL" />
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="small text-muted mb-1">Học phần IS201 · 3 Tín chỉ</div>
+                        <h6 class="fw-bold text-dark mb-2" style="line-height: 1.4;">
+                            Hệ quản trị Cơ sở dữ liệu PostgreSQL: chuẩn hóa 3NF, Indexing và ORM thực chiến
+                        </h6>
+                        <a asp-controller="Account" asp-action="Login" class="small fw-semibold text-primary text-decoration-none">
+                            Xem chi tiết &rarr;
+                        </a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 7. TCM.EDU Xanh - Bền vững -->
+<section id="xanh-ben-vung" class="py-5 bg-white">
+    <div class="container py-2">
+        <h2 class="pka-section-heading">TCM.EDU Xanh - Bền vững</h2>
+        <div class="pka-heading-bar"></div>
+        <p class="text-center text-secondary mx-auto mb-5" style="max-width: 760px; font-size: 0.96rem; line-height: 1.7;">
+            TCM.EDU tạo ra một hệ sinh thái làm việc và học tập bền vững, nơi mọi sinh viên và giảng viên được chăm sóc
+            về cả sức khỏe thể chất lẫn tinh thần trong một môi trường công nghệ an toàn, giảm thiểu tác động môi trường
+            và tạo điều kiện phát triển toàn diện trong cộng đồng.
+        </p>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <article class="pka-green-card">
+                    <div class="ratio ratio-16x9 bg-dark overflow-hidden">
+                        <img src="~/images/public-green-action.jpg" asp-append-version="true"
+                             alt="Hành động Xanh TCM.EDU" class="w-100 h-100" style="object-fit: cover;" />
+                    </div>
+                    <div class="pka-green-label">Hành động Xanh</div>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="pka-green-card">
+                    <div class="ratio ratio-16x9 bg-dark overflow-hidden">
+                        <img src="~/images/public-green-campus.jpg" asp-append-version="true"
+                             alt="Green Campus TCM.EDU" class="w-100 h-100" style="object-fit: cover;" />
+                    </div>
+                    <div class="pka-green-label">Green Campus</div>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="pka-green-card">
+                    <div class="ratio ratio-16x9 bg-dark overflow-hidden">
+                        <img src="~/images/public-netzero.jpg" asp-append-version="true"
+                             alt="Net Zero Carbon TCM.EDU" class="w-100 h-100" style="object-fit: cover;" />
+                    </div>
+                    <div class="pka-green-label">Net Zero Carbon</div>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 8. Khám phá Đại học TCM.EDU (Virtual Tour 360° & Đời sống Sinh viên) -->
+<section id="kham-pha-tcm" class="py-5 bg-white border-top">
+    <div class="container py-2">
+        <h2 class="pka-section-heading">Khám phá Đại học TCM.EDU</h2>
+        <div class="pka-heading-bar"></div>
+
+        <!-- Banner Panorama Virtual Tour 360 -->
+        <a href="#" class="pka-tour-banner mb-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#virtualTourModal">
+            <img src="~/images/public-virtual-tour.jpg" asp-append-version="true" alt="Toàn cảnh Khuôn viên Đại học TCM.EDU" />
+            <div class="pka-tour-bar">
+                <span>TCM.EDU VIRTUAL TOUR</span>
+                <span class="badge bg-transparent border border-light rounded-pill px-2 py-1" style="font-size: 0.72rem;">360&deg;</span>
+            </div>
+        </a>
+
+        <!-- Hai ảnh đời sống sinh viên & phòng lab phía dưới -->
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="pka-discover-photo ratio ratio-16x9 shadow-sm">
+                    <img src="~/images/poster-enrollment-hero.jpg" asp-append-version="true" alt="Cộng đồng Sinh viên Công nghệ TCM.EDU" />
+                    <div class="pka-discover-caption">Cộng đồng Sinh viên Đổi mới Sáng tạo &amp; Nghiên cứu Dự án</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="pka-discover-photo ratio ratio-16x9 shadow-sm">
+                    <img src="~/images/poster-schedule-hero.jpg" asp-append-version="true" alt="Không gian Phòng Lab CNTT TCM.EDU" />
+                    <div class="pka-discover-caption">Hệ thống Phòng Lab Kỹ nghệ Phần mềm Chuẩn Doanh nghiệp</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 9. Góc nhìn TCM.EDU (Chia sẻ từ Hội đồng Giảng viên) -->
+<section id="goc-nhin-tcm" class="pka-perspectives-section">
+    <img src="~/images/public-virtual-tour.jpg" asp-append-version="true" alt="" class="pka-perspectives-bg" />
+    <div class="container position-relative" style="z-index: 2;">
+        <h2 class="pka-section-heading">Góc nhìn TCM.EDU</h2>
+        <div class="pka-heading-bar mb-5"></div>
+
+        <div class="row g-4 align-items-stretch pt-2">
+            <!-- Giảng viên 1 -->
+            <div class="col-lg-4">
+                <article class="pka-perspective-card">
+                    <div class="pka-perspective-avatar">
+                        <img src="~/images/faculty-chau.jpg" asp-append-version="true" alt="PGS.TS Trần Thị Minh Châu" />
+                    </div>
+                    <div class="text-center">
+                        <h5 class="fw-bold mb-1" style="color: #1b3b82;">PGS.TS Trần Thị Minh Châu</h5>
+                        <div class="small text-muted">Trưởng Khoa Hệ thống Thông tin<br />Giảng viên phụ trách IS201</div>
+                    </div>
+                    <hr class="pka-perspective-divider" />
+                    <p class="small text-secondary mb-0" style="line-height: 1.72; text-align: justify;">
+                        Tại TCM.EDU, đào tạo dữ liệu và hệ thống thông tin không chỉ dừng ở lý thuyết cơ bản mà luôn gắn liền
+                        với thiết kế lược đồ thực tế trên PostgreSQL và chuẩn hóa hiệu năng. Sinh viên được đồng hành trong từng
+                        bài thực hành Lab để tự tin xây dựng hạ tầng dữ liệu bền vững cho doanh nghiệp.
+                    </p>
+                </article>
+            </div>
+
+            <!-- Giảng viên 2 (Trung tâm nổi bật) -->
+            <div class="col-lg-4">
+                <article class="pka-perspective-card pka-perspective-featured">
+                    <div class="pka-perspective-avatar">
+                        <img src="~/images/faculty-dong.jpg" asp-append-version="true" alt="TS. Nguyễn Văn Đông" />
+                    </div>
+                    <div class="text-center">
+                        <h5 class="fw-bold mb-1" style="color: #1b3b82;">TS. Nguyễn Văn Đông</h5>
+                        <div class="small text-muted">Phó Trưởng Khoa Công nghệ Phần mềm<br />Giảng viên phụ trách SE101 &amp; SE102</div>
+                    </div>
+                    <hr class="pka-perspective-divider" />
+                    <p class="small text-secondary mb-0" style="line-height: 1.72; text-align: justify;">
+                        Với vai trò là người giảng dạy trực tiếp tại TCM.EDU, tôi luôn nhấn mạnh tư duy kiến trúc phần mềm bền vững
+                        qua 5 nguyên lý SOLID, Design Patterns và ASP.NET Core MVC. Nhà trường không chỉ cung cấp hệ thống quản lý
+                        học tập minh bạch mà còn tạo không gian học thuật cởi mở để mỗi sinh viên dấn thân và sáng tạo.
+                    </p>
+                </article>
+            </div>
+
+            <!-- Giảng viên 3 -->
+            <div class="col-lg-4">
+                <article class="pka-perspective-card">
+                    <div class="pka-perspective-avatar">
+                        <img src="~/images/faculty-hung.jpg" asp-append-version="true" alt="ThS. Phạm Quốc Hùng" />
+                    </div>
+                    <div class="text-center">
+                        <h5 class="fw-bold mb-1" style="color: #1b3b82;">ThS. Phạm Quốc Hùng</h5>
+                        <div class="small text-muted">Giảng viên Khoa Khoa học Máy tính<br />Cố vấn Học thuật &amp; Đồ án</div>
+                    </div>
+                    <hr class="pka-perspective-divider" />
+                    <p class="small text-secondary mb-0" style="line-height: 1.72; text-align: justify;">
+                        Mỗi học kỳ tại TCM.EDU là cơ hội để giảng viên hỗ trợ sinh viên rèn luyện tư duy giải quyết vấn đề,
+                        review mã nguồn thực chiến và bảo vệ đồ án trong môi trường minh bạch, tôn trọng lẫn nhau. Tôi tin rằng
+                        mọi học viên đều có thể tìm thấy lộ trình phát triển sự nghiệp công nghệ lý tưởng tại đây.
+                    </p>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modal Xem nhanh Virtual Tour 360° -->
+<div class="modal fade" id="virtualTourModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow overflow-hidden">
+            <div class="modal-header text-white" style="background: #1b3b82;">
+                <h5 class="modal-title fw-bold">TCM.EDU Virtual Tour 360&deg; — Khám phá Không gian Học tập</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="ratio ratio-21x9 bg-dark">
+                    <img src="~/images/public-virtual-tour.jpg" asp-append-version="true" alt="Virtual Tour TCM.EDU" class="w-100 h-100" style="object-fit: cover;" />
+                </div>
+                <div class="p-4 bg-white d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-1">Khuôn viên Xanh &amp; Tổ hợp Phòng Lab Công nghệ Thông tin</h6>
+                        <p class="small text-muted mb-0">
+                            Đăng ký tài khoản hoặc đăng nhập Cổng Sinh viên để trải nghiệm lịch học, đề cương và học liệu trực tuyến của TCM.EDU.
+                        </p>
+                    </div>
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-primary rounded-pill px-4 fw-semibold text-nowrap">
+                        Đăng ký Hồ sơ Ngay
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 10. Footer Đại học TCM.EDU -->
+<footer id="lien-he" class="pka-footer">
+    <div class="container">
+        <div class="row g-4 pb-4 border-bottom border-light border-opacity-10">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <img src="~/images/brand-cap.png" alt="TCM.EDU" style="width: 36px; height: 36px; border-radius: 50%;" />
+                    <div>
+                        <div class="fw-bold text-white fs-5 lh-1">TCM.EDU UNIVERSITY</div>
+                        <small class="opacity-75">Khoa Công nghệ Thông tin &amp; Kỹ thuật Phần mềm</small>
+                    </div>
+                </div>
+                <p class="small opacity-75 mb-0" style="max-width: 400px;">
+                    Hệ thống đào tạo và quản lý giáo dục trực tuyến tích hợp đăng ký học phần, thời khóa biểu tuần và đánh giá học lực chuẩn tín chỉ.
+                </p>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="fw-bold text-white small text-uppercase mb-2">Cổng Truy cập</div>
+                <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+                    <li><a asp-controller="Account" asp-action="Login" class="text-light opacity-75 text-decoration-none">Đăng nhập Hệ thống</a></li>
+                    <li><a asp-controller="Account" asp-action="Register" class="text-light opacity-75 text-decoration-none">Đăng ký Tài khoản Sinh viên</a></li>
+                    <li><a href="#dao-tao" class="text-light opacity-75 text-decoration-none">Chương trình Đào tạo CNTT</a></li>
+                </ul>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+                <div class="fw-bold text-white small text-uppercase mb-2">Liên hệ Tuyển sinh &amp; Hỗ trợ</div>
+                <div class="small opacity-75">Email: support@tcm.edu.vn</div>
+                <div class="small opacity-75">Hotline Đào tạo: (024) 6291 8118</div>
+                <div class="small opacity-75">Hệ thống hỗ trợ trực tuyến 24/7</div>
+            </div>
+        </div>
+        <div class="pt-3 d-flex flex-wrap justify-content-between align-items-center small opacity-75">
+            <span>&copy; 2026 TCM.EDU University. Bảo lưu mọi quyền.</span>
+            <span>Tri thức tạo nên tương lai</span>
+        </div>
+    </div>
+</footer>
+
+@section Scripts {
+    <script>
+        (function () {
+            var rail = document.getElementById('pkaFloatRail');
+            if (rail) {
+                function syncRail() {
+                    if (window.scrollY > 280) {
+                        rail.classList.add('is-visible');
+                    } else {
+                        rail.classList.remove('is-visible');
+                    }
+                }
+                syncRail();
+                window.addEventListener('scroll', syncRail, { passive: true });
+            }
+
+            // Continuous GPU-accelerated Infinite Slider (bám sát 1:1 đầu chuột, không khựng, không hở trắng)
+            var slider = document.getElementById('tcmHeroCarousel');
+            var viewport = document.getElementById('tcmHeroViewport');
+            var track = document.getElementById('tcmHeroTrack');
+            var prevBtn = document.getElementById('tcmHeroPrev');
+            var nextBtn = document.getElementById('tcmHeroNext');
+            var dotsWrap = document.getElementById('tcmHeroDots');
+            if (!slider || !viewport || !track) return;
+
+            var originalSlides = Array.prototype.slice.call(track.querySelectorAll('.pka-slide'));
+            var realCount = originalSlides.length;
+            if (realCount < 2) return;
+
+            // Tạo bản sao vô hạn 2 đầu: [Clone cuối] [0] [1] [2] [3] [Clone đầu]
+            var firstClone = originalSlides[0].cloneNode(true);
+            var lastClone = originalSlides[realCount - 1].cloneNode(true);
+            firstClone.setAttribute('aria-hidden', 'true');
+            lastClone.setAttribute('aria-hidden', 'true');
+            firstClone.inert = lastClone.inert = true;
+            track.insertBefore(lastClone, originalSlides[0]);
+            track.appendChild(firstClone);
+
+            var dots = dotsWrap ? Array.prototype.slice.call(dotsWrap.querySelectorAll('button')) : [];
+            var currentPos = 1; // 1..realCount tương ứng slide thật 0..realCount-1
+            var isDragging = false;
+            var didDrag = false;
+            var startX = 0;
+            var lastX = 0;
+            var lastTime = 0;
+            var velocity = 0;
+            var dragOffset = 0;
+            var activePointerId = null;
+            var autoTimer = null;
+            var isHovered = false;
+            var rafId = null;
+
+            function getWidth() {
+                return viewport.getBoundingClientRect().width || window.innerWidth;
+            }
+
+            function setTrackX(px, animate) {
+                if (animate) {
+                    track.classList.add('is-animating');
+                } else {
+                    track.classList.remove('is-animating');
+                }
+                track.style.transform = 'translate3d(' + px + 'px, 0, 0)';
+            }
+
+            function updateDots() {
+                var realIdx = ((currentPos - 1) % realCount + realCount) % realCount;
+                originalSlides.forEach(function (slide, i) { slide.inert = i !== realIdx; });
+                dots.forEach(function (dot, i) {
+                    var active = i === realIdx;
+                    dot.classList.toggle('active', active);
+                    if (active) {
+                        dot.setAttribute('aria-current', 'true');
+                    } else {
+                        dot.removeAttribute('aria-current');
+                    }
+                });
+            }
+
+            function goTo(pos, animate) {
+                currentPos = pos;
+                setTrackX(-currentPos * getWidth(), animate !== false);
+                updateDots();
+            }
+
+            function normalizeLoopIfNeeded() {
+                if (currentPos <= 0) {
+                    currentPos = realCount;
+                    setTrackX(-currentPos * getWidth(), false);
+                } else if (currentPos >= realCount + 1) {
+                    currentPos = 1;
+                    setTrackX(-currentPos * getWidth(), false);
+                }
+            }
+
+            track.addEventListener('transitionend', function (e) {
+                if (e.propertyName !== 'transform') return;
+                normalizeLoopIfNeeded();
+            });
+
+            function stopAuto() {
+                if (autoTimer) {
+                    clearInterval(autoTimer);
+                    autoTimer = null;
+                }
+            }
+
+            function startAuto() {
+                stopAuto();
+                autoTimer = setInterval(function () {
+                    if (!isDragging && !isHovered && !document.hidden) {
+                        normalizeLoopIfNeeded();
+                        goTo(currentPos + 1, true);
+                    }
+                }, 4800);
+            }
+
+            // Khởi tạo vị trí chuẩn tại slide 1 không giật
+            goTo(1, false);
+            startAuto();
+
+            window.addEventListener('resize', function () {
+                if (!isDragging) {
+                    setTrackX(-currentPos * getWidth(), false);
+                }
+            });
+
+            slider.addEventListener('mouseenter', function () { isHovered = true; });
+            slider.addEventListener('mouseleave', function () { isHovered = false; });
+
+            if (prevBtn) {
+                prevBtn.addEventListener('click', function () {
+                    normalizeLoopIfNeeded();
+                    goTo(currentPos - 1, true);
+                    startAuto();
+                });
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', function () {
+                    normalizeLoopIfNeeded();
+                    goTo(currentPos + 1, true);
+                    startAuto();
+                });
+            }
+
+            dots.forEach(function (dot) {
+                dot.addEventListener('click', function () {
+                    var idx = parseInt(dot.getAttribute('data-slide-to') || '0', 10);
+                    goTo(idx + 1, true);
+                    startAuto();
+                });
+            });
+
+            viewport.addEventListener('dragstart', function (e) { e.preventDefault(); });
+
+            viewport.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                normalizeLoopIfNeeded();
+
+                // Nếu đang chuyển động dở, bắt ngay vị trí hiện tại để kéo tiếp cực mượt
+                var computed = window.getComputedStyle(track).transform;
+                var currentTx = -currentPos * getWidth();
+                if (computed && computed !== 'none') {
+                    var m = computed.match(/matrix\(([^)]+)\)/);
+                    if (m) {
+                        var parts = m[1].split(',');
+                        if (parts.length >= 5) {
+                            currentTx = parseFloat(parts[4]);
+                        }
+                    }
+                }
+
+                isDragging = true;
+                didDrag = false;
+                activePointerId = e.pointerId;
+                startX = e.clientX;
+                lastX = e.clientX;
+                lastTime = performance.now();
+                velocity = 0;
+                dragOffset = currentTx - (-currentPos * getWidth());
+
+                viewport.classList.add('is-dragging');
+                setTrackX(-currentPos * getWidth() + dragOffset, false);
+
+                stopAuto();
+            });
+
+            viewport.addEventListener('pointermove', function (e) {
+                if (!isDragging || e.pointerId !== activePointerId) return;
+                var now = performance.now();
+                var dt = Math.max(1, now - lastTime);
+                var dxStep = e.clientX - lastX;
+                velocity = velocity * 0.4 + (dxStep / dt) * 0.6;
+                lastX = e.clientX;
+                lastTime = now;
+
+                var delta = e.clientX - startX;
+                if (!didDrag && Math.abs(delta) > 6) {
+                    viewport.setPointerCapture(e.pointerId);
+                    didDrag = true;
+                }
+
+                var w = getWidth();
+                var targetPx = -currentPos * w + dragOffset + delta;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(function () {
+                    setTrackX(targetPx, false);
+                });
+            });
+
+            function endPointerDrag(e) {
+                if (!isDragging) return;
+                if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+
+                var delta = (e ? e.clientX : lastX) - startX;
+                var w = getWidth();
+                var totalDelta = delta + dragOffset;
+
+                isDragging = false;
+                viewport.classList.remove('is-dragging');
+                try {
+                    if (activePointerId !== null) viewport.releasePointerCapture(activePointerId);
+                } catch (err) { }
+                activePointerId = null;
+
+                // Ngưỡng thông minh: kéo quá 12% chiều rộng HOẶC vẩy tay nhanh > 0.28px/ms
+                var threshold = Math.min(140, w * 0.12);
+                var fastLeft = velocity < -0.28 && totalDelta < -22;
+                var fastRight = velocity > 0.28 && totalDelta > 22;
+
+                if (totalDelta <= -threshold || fastLeft) {
+                    goTo(currentPos + 1, true);
+                } else if (totalDelta >= threshold || fastRight) {
+                    goTo(currentPos - 1, true);
+                } else {
+                    goTo(currentPos, true);
+                }
+
+                dragOffset = 0;
+                startAuto();
+            }
+
+            viewport.addEventListener('pointerup', endPointerDrag);
+            viewport.addEventListener('pointercancel', endPointerDrag);
+
+            // Chặn mở link khi vừa kéo chuột chuyển ảnh
+            viewport.addEventListener('click', function (e) {
+                if (didDrag) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    didDrag = false;
+                }
+            }, true);
+        })();
+    </script>
+}
